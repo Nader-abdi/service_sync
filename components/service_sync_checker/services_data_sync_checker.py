@@ -1,16 +1,17 @@
 import decimal
-import functools
 import logging
 import time
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Any, Callable
+from typing import Any
 
-import httpx
 import mysql.connector as connector
 from mysql.connector.cursor import MySQLCursorDict
 from pp_python_libs.crypto import CryptoConfig, get_decrypted_key
 from pydantic import SecretBytes
 
+from components.models import CustomRate
+from components.monitors import site24_cron_monitor
+from components.price_calculator import count_price
 from components.user_levels_discount import get_user_level_discount, is_levels_module_active
 from config import config
 
@@ -40,32 +41,6 @@ def get_internal_providers_dbs(cursor: MySQLCursorDict) -> dict[int, dict[str, A
         }
 
     return result
-
-
-def get_or_pass(client: httpx.Client, *args: Any, **kwargs: Any) -> None:
-    try:
-        client.get(*args, **kwargs)
-    except (httpx.HTTPError, httpx.StreamError):
-        pass
-    except Exception as e:
-        logging.exception(e)
-
-
-def site24_cron_monitor(url: str, start: str = 'start', end: str = 'end') -> Callable:
-    def decorator(func: Callable) -> Callable:
-        @functools.wraps(func)
-        def wrapper(*args: list, **kwargs: dict) -> Any:
-            client = httpx.Client()
-            if url:
-                get_or_pass(client, url=f'{url}/{start}')
-
-            result = func(*args, **kwargs)
-
-            if url:
-                get_or_pass(client, url=f'{url}/{end}')
-            return result
-        return wrapper
-    return decorator
 
 
 def get_active_panels(cursor: MySQLCursorDict) -> list[dict[str, Any]]:
@@ -107,32 +82,12 @@ def get_user_discount(cursor: MySQLCursorDict, apikey_hash: str, panel_db: str) 
     return discount
 
 
-def count_price(
-        original_rate: decimal.Decimal,
-        custom_rate_row: dict,
-        discount: decimal.Decimal | None,
-        user_level_discount: decimal.Decimal | None,
-) -> decimal.Decimal:
-    price = original_rate
-    if custom_rate_row:
-        if custom_rate_row['percent'] == 1:
-            price = (price / 100) * custom_rate_row['price']
-        else:
-            price = custom_rate_row['price']
-    elif discount:
-        price = price - price * (discount / 100)
-    elif user_level_discount:
-        price = price - price * (user_level_discount / 100)
-
-    return price
-
-
 def select_incompatible_price_services(
         cursor: MySQLCursorDict,
         panel_db: str,
         provider_db: str,
         provider_id: int,
-        custom_rates: dict,
+        custom_rates: dict[int, CustomRate],
         discount: decimal.Decimal | None,
         user_level_discount: decimal.Decimal | None,
         service_auto_rate_format: int,
@@ -188,7 +143,7 @@ def get_panel_custom_rates(
         cursor: MySQLCursorDict,
         apikey_encrypted: str,
         panel_db: str,
-) -> tuple[dict, decimal.Decimal | None]:
+) -> tuple[dict[int, CustomRate], decimal.Decimal | None]:
     result = {}
     discount = None
     query = f"""
@@ -208,9 +163,7 @@ def get_panel_custom_rates(
 
         discount = get_user_discount(cursor, apikey, panel_db)
         result = {
-            raw_result['service_id']: {
-                'price': raw_result['price'],
-                'percent': raw_result['percent']}
+            raw_result['service_id']: CustomRate(price=raw_result['price'], percent=raw_result['percent'])
             for raw_result in raw_results
         }
     except Exception:
