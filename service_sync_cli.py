@@ -20,8 +20,6 @@ def services_data_sync_checker(
 
     logger = logging.getLogger(__name__)
 
-    logger.info('Starting services data sync checker')
-    logging.info('Starting services data sync checker')
     if not is_one_instance_running('service_sync_cli.py services-data-sync-checker'):
         logger.info('Already running services_data_sync_checker')
         return
