@@ -255,7 +255,7 @@ def get_user_by_apikey_encoded(cursor: MySQLCursorDict, apikey_encoded: str, pro
     return cursor.fetchone()
 
 
-@site24_cron_monitor(config.get('service_sync', {}).get('service_sync_checker_monitor', ''))
+@site24_cron_monitor(config.get('service_sync_v2', {}).get('service_sync_checker_monitor', ''))
 def main(insert_sync_tasks: bool) -> None:
     db_config = config['db'][0]
     connection = connector.connect(
