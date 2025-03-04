@@ -3,9 +3,14 @@ import decimal
 from components import user_levels_discount
 
 @pytest.mark.parametrize('users_spent, percent', [
-    [0, decimal.Decimal(0)], [1, decimal.Decimal(0)], [10, decimal.Decimal(2)],
-    [15, decimal.Decimal(2)], [100, decimal.Decimal(5)], [102, decimal.Decimal(5)],
-    [1000, decimal.Decimal(15)], [10000, decimal.Decimal(15)]
+    [0, decimal.Decimal(0)],
+    [1, decimal.Decimal(0)],
+    [10, decimal.Decimal(2)],
+    [15, decimal.Decimal(2)],
+    [100, decimal.Decimal(5)],
+    [102, decimal.Decimal(5)],
+    [1000, decimal.Decimal(15)],
+    [10000, decimal.Decimal(15)],
 ])
 def test_get_user_level_discount(service_sync_checker_initial, cursor, users_spent, percent):
     assert user_levels_discount.get_user_level_discount(
