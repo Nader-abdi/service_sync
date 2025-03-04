@@ -1,0 +1,24 @@
+{
+  "db": [
+    {
+      "host": "127.0.0.1",
+      "user": "root",
+      "password": "root",
+      "database": "panels"
+    }
+  ],
+  "db_activity": [
+    {
+      "host": "127.0.0.1",
+      "user": "root",
+      "password": "root",
+      "database": "panels"
+    }
+  ],
+  "service_sync_v2": {
+    "sentry_key": ""
+  },
+  "master_key": "123",
+  "key_size": "16",
+  "block_size": "16"
+}

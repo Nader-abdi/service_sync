@@ -1,0 +1,20 @@
+[[source]]
+url = "https://pypi.org/simple"
+verify_ssl = true
+name = "pypi"
+
+[packages]
+mysql-connector-python = "*"
+pp-python-libs = {ref = "v0.1.1", git = "https://github.com/perfectpanel/pp_python_libs.git"}
+sentry-sdk = "*"
+typer = "*"
+httpx = "*"
+
+[dev-packages]
+mypy = "*"
+pytest = "*"
+pytest-cov = "*"
+ruff = "*"
+
+[requires]
+python_version = "3.11"
