@@ -1,2 +1,2 @@
-# services_sync
+# service_sync
 Project to keep services prices between different panels synchronized
