@@ -81,32 +81,43 @@ def get_user_discount(cursor: MySQLCursorDict, apikey_hash: str, panel_db: str) 
     return discount
 
 
-def select_incompatible_price_services(
+def get_provider_services(
         cursor: MySQLCursorDict,
-        panel_db: str,
-        provider_db: str,
         provider_id: int,
+        provider_db: str,
+        panel_db: str,
+) -> list[dict[str, Any]]:
+    query = f"""
+        SELECT
+            panel_services.id AS panel_service_id,
+            panel_services.provider_id AS provider_id,
+            panel_services.provider_rate AS panel_provider_rate
+            provider_services.id AS service_id,
+            provider_services.min AS min,
+            provider_services.max AS max,
+            provider_services.act AS act,
+            provider_services.price AS price,
+        FROM {panel_db}.services AS panel_services
+        LEFT JOIN {provider_db}.services provider_services ON provider_services.id = panel_services.provider_service_id
+        WHERE
+            panel_services.provider_id = %(provider_id)s
+            AND panel_services.auto_rate = 1
+            AND panel_services.act = 1
+            AND panel_services.deleted = 0
+            AND provider_services.deleted = 0;
+        """
+    cursor.execute(query, {'provider_id': provider_id})
+    provider_services: list[dict[str, Any]] = cursor.fetchall()  # type: ignore[assignment]
+    return provider_services
+
+
+def select_incompatible_price_services(
+        provider_services: list[dict[str, Any]],
         custom_rates: dict[int, CustomRate],
         discount: decimal.Decimal | None,
         user_level_discount: decimal.Decimal | None,
         service_auto_rate_format: int,
 ) -> list[dict[str, Any]]:
-    query = f"""
-    SELECT provider_services.id as service_id,
-        panel_services.id as panel_service_id,
-        provider_services.min as min,
-        panel_services.provider_id as provider_id,
-        provider_services.act as act,
-        provider_services.max as max,
-        provider_services.price as price,
-        panel_services.provider_rate as panel_provider_rate from {panel_db}.services as panel_services
-    left join {provider_db}.services provider_services on provider_services.id = panel_services.provider_service_id
-    where panel_services.provider_id = {provider_id} and panel_services.auto_rate = 1 and panel_services.act = 1
-    and panel_services.deleted = 0 and provider_services.deleted = 0;
-    """
-    cursor.execute(query)
-    provider_services: list[dict[str, Any]] = cursor.fetchall()  # type: ignore[assignment]
-
     incompatible_price_services = []
     for provider_service in provider_services:
         try:
@@ -254,11 +265,15 @@ def main(insert_sync_tasks: bool) -> None:
                         logging.exception(e)
                         user_level_discount = None
 
-                    result = select_incompatible_price_services(
+                    provider_services = get_provider_services(
                         cursor,
-                        panel['db'],
-                        provider_db,
                         provider_id['provider_id'],
+                        provider_db,
+                        panel['db'],
+                    )
+
+                    result = select_incompatible_price_services(
+                        provider_services,
                         custom_rates,
                         discount,
                         user_level_discount,
