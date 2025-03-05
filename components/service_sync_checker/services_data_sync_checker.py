@@ -3,7 +3,8 @@ import logging
 import time
 from typing import Any
 
-import mysql.connector as connector
+import mysql.connector
+from mysql.connector.abstracts import MySQLConnectionAbstract
 from mysql.connector.cursor import MySQLCursorDict
 from pp_python_libs.crypto import CryptoConfig, get_decrypted_key
 from pydantic import SecretBytes
@@ -217,85 +218,132 @@ def get_user_by_apikey_encoded(cursor: MySQLCursorDict, apikey_encoded: str, pro
     return cursor.fetchone()
 
 
+def check_panel_provider_services(
+        connection: MySQLConnectionAbstract,
+        cursor: MySQLCursorDict,
+        panel: dict[str, Any],
+        provider_id: int,
+        provider_db: str,
+        provider_panel_id: int,
+        provider_key: str,
+        insert_sync_tasks: bool,
+) -> list:
+    logs_data: list[dict[str, Any]] = []
+
+    custom_rates, discount = get_panel_custom_rates(cursor, provider_key, provider_db)
+    user_level_discount = None
+
+    user = get_user_by_apikey_encoded(cursor, provider_key, provider_db)
+    if not user:
+        return logs_data
+
+    try:
+        level_module_check = is_levels_module_active(cursor, provider_panel_id)
+        if level_module_check:
+            user_level_discount = get_user_level_discount(
+                cursor,
+                float(user['spent']),
+                provider_db
+            )
+
+    except Exception as e:
+        logging.exception(e)
+        user_level_discount = None
+
+    provider_services = get_provider_services(
+        cursor,
+        provider_id,
+        provider_db,
+        panel['db'],
+    )
+
+    result = select_incompatible_price_services(
+        provider_services,
+        custom_rates,
+        discount,
+        user_level_discount,
+        RATE_FORMAT
+    )
+
+    if result:
+        for service in result:
+            log_record = prepare_logs_data(panel['id'], provider_id, service)
+            logs_data.append(log_record)
+
+        if insert_sync_tasks:
+            insert_to_service_sync_queue(cursor, result)
+            connection.commit()
+
+    return logs_data
+
+def check_panel_services(
+        connection: MySQLConnectionAbstract,
+        cursor: MySQLCursorDict,
+        panel: dict[str, Any],
+        providers_dbs: dict[int, dict[str, Any]],
+        insert_sync_tasks: bool,
+) -> None:
+    logs_data = []
+    panel_internal_providers = get_internal_providers_ids(cursor, panel['db'])
+    providers_keys = get_panel_users_key(cursor, panel['id'])
+
+    for provider in panel_internal_providers:
+        provider_id = provider['provider_id']
+
+        provider_key: str | None = providers_keys.get(provider_id, None)
+        if provider_key is None:
+            continue
+
+        if provider_id not in providers_dbs:
+            continue
+
+        provider_db = providers_dbs[provider_id]['db']
+        provider_panel_id = providers_dbs[provider_id]['panel_id']
+
+        provider_logs = check_panel_provider_services(
+            connection,
+            cursor,
+            panel,
+            provider_id,
+            provider_db,
+            provider_panel_id,
+            provider_key,
+            insert_sync_tasks,
+        )
+
+        logs_data.extend(provider_logs)
+
+    if logs_data:
+        logging.info(panel['site'])
+        insert_to_error_logs(cursor, logs_data)
+        connection.commit()
+
+
 @site24_cron_monitor(config.get('service_sync_v2', {}).get('service_sync_checker_monitor', ''))
 def main(insert_sync_tasks: bool) -> None:
     db_config = config['db'][0]
-    connection = connector.connect(
+    connection: MySQLConnectionAbstract = mysql.connector.connect(
         host=db_config['host'],
         user=db_config['user'],
         passwd=db_config['password'],
         port=db_config['port'] if 'port' in db_config else 3306
-    )
+    )  # type: ignore[assignment]
     try:
         cursor: MySQLCursorDict = connection.cursor(dictionary=True)  # type: ignore[assignment]
         active_panels = get_active_panels(cursor)
+        logging.info('Active panels count: %s', len(active_panels))
         providers_dbs = get_internal_providers_dbs(cursor)
+        logging.info('Providers dbs count: %s', len(providers_dbs))
         for panel in active_panels:
-            logs_data = []
-            unsynchronized_services_flag = False
-            internal_providers = get_internal_providers_ids(cursor, panel['db'])
-            providers_keys = get_panel_users_key(cursor, panel['id'])
+            logging.info('Active panel: %s', panel)
+            check_panel_services(
+                connection,
+                cursor,
+                panel,
+                providers_dbs,
+                insert_sync_tasks,
+            )
 
-            for provider_id in internal_providers:
-                provider_key = providers_keys.get(provider_id['provider_id'], None)
-                if not provider_key:
-                    continue
-
-                if provider_id['provider_id'] in providers_dbs:
-                    provider_db = providers_dbs[provider_id['provider_id']]['db']
-                    inner_provider_panel_id = providers_dbs[provider_id['provider_id']]['panel_id']
-
-                    custom_rates, discount = get_panel_custom_rates(cursor, provider_key, provider_db)
-                    user_level_discount = None
-
-                    user = get_user_by_apikey_encoded(cursor, provider_key, provider_db)
-                    if not user:
-                        continue
-
-                    try:
-                        level_module_check = is_levels_module_active(cursor, inner_provider_panel_id)
-                        if level_module_check:
-                            user_level_discount = get_user_level_discount(
-                                cursor,
-                                float(user['spent']),
-                                provider_db
-                            )
-
-                    except Exception as e:
-                        logging.exception(e)
-                        user_level_discount = None
-
-                    provider_services = get_provider_services(
-                        cursor,
-                        provider_id['provider_id'],
-                        provider_db,
-                        panel['db'],
-                    )
-
-                    result = select_incompatible_price_services(
-                        provider_services,
-                        custom_rates,
-                        discount,
-                        user_level_discount,
-                        RATE_FORMAT
-                    )
-
-                    if result:
-                        unsynchronized_services_flag = True
-                        for service in result:
-                            log_record = prepare_logs_data(panel['id'], provider_id['provider_id'], service)
-                            logs_data.append(log_record)
-
-                        if insert_sync_tasks:
-                            insert_to_service_sync_queue(cursor, result)
-                            connection.commit()
-
-            if unsynchronized_services_flag:
-                logging.info(panel['site'])
-
-            if logs_data:
-                insert_to_error_logs(cursor, logs_data)
-                connection.commit()
     except Exception as e:
         logging.exception(e)
     finally:
