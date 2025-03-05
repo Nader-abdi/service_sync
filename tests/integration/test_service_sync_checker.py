@@ -12,7 +12,16 @@ from components import user_levels_discount
     [1000, decimal.Decimal(15)],
     [10000, decimal.Decimal(15)],
 ])
-def test_get_user_level_discount(service_sync_checker_initial, cursor, users_spent, percent):
+def test_get_user_level_discount(panel_user_levels_discount_data, cursor, users_spent, percent):
+    assert user_levels_discount.get_user_level_discount(
+        cursor, users_spent, panel_db='panel__test_panel') == percent
+
+
+@pytest.mark.parametrize('users_spent, percent', [
+    [0, None],
+    [1000, None],
+])
+def test_get_user_level_discount_no_levels(service_sync_checker_initial, cursor, users_spent, percent):
     assert user_levels_discount.get_user_level_discount(
         cursor, users_spent, panel_db='panel__test_panel') == percent
 

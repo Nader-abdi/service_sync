@@ -47,10 +47,17 @@ def db_schema_panels(db_test):
 
 @pytest.fixture()
 def service_sync_checker_initial(db_test):
+    # ddl
     load_dump('tests/data/panels_ddl.sql', 'test_panels')
-    load_dump('tests/data/panels_service_sync_checker.sql', 'test_panels')
     load_dump('tests/data/panel_template.sql', 'panel__test_panel')
-    load_dump('tests/data/panel_service_sync_checker.sql', 'panel__test_panel')
+
+    # data
+    load_dump('tests/data/panels_service_sync_checker.sql', 'test_panels')
+
+
+@pytest.fixture()
+def panel_user_levels_discount_data(service_sync_checker_initial):
+    load_dump('tests/data/panel_user_levels_data.sql', 'panel__test_panel')
 
 
 @pytest.fixture()

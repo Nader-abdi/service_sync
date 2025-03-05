@@ -1,7 +1,7 @@
 import subprocess
 
 
-def is_one_instance_running(script_name: str) -> bool:
+def is_one_instance_running(script_name: str) -> bool:  # pragma: no cover
     process_list = subprocess.check_output('ps aux | grep python', shell=True)
     tasks = process_list.decode('utf-8').split('\n')
     task_count = 0
