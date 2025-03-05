@@ -1,7 +1,6 @@
 import decimal
 import logging
 import time
-from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 import mysql.connector as connector
@@ -11,7 +10,7 @@ from pydantic import SecretBytes
 
 from components.models import CustomRate
 from components.monitors import site24_cron_monitor
-from components.price_calculator import count_price
+from components.price_calculator import count_price_rounded
 from components.user_levels_discount import get_user_level_discount, is_levels_module_active
 from config import config
 
@@ -111,14 +110,13 @@ def select_incompatible_price_services(
     incompatible_price_services = []
     for provider_service in provider_services:
         try:
-            price = count_price(
+            price = count_price_rounded(
                 provider_service['price'],
                 custom_rates.get(provider_service['service_id'], None),
                 discount,
                 user_level_discount,
+                service_auto_rate_format,
             )
-            rounding_precision = Decimal(10)**-service_auto_rate_format
-            price = price.quantize(rounding_precision, ROUND_HALF_UP)
             provider_service['counted_price'] = price
 
             if price == 0 or price > PRICE_LIMIT:

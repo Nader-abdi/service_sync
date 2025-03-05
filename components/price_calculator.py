@@ -31,3 +31,27 @@ def count_price(
         price = price - price * (user_level_discount / 100)
 
     return price
+
+
+def count_price_rounded(
+        original_rate: decimal.Decimal,
+        custom_rate: CustomRate | None,
+        user_discount: decimal.Decimal | None,
+        user_level_discount: decimal.Decimal | None,
+        service_auto_rate_format: int,
+) -> decimal.Decimal:
+    """
+    Calculate the price for the user based on the original rate and discounts and apply rounding.
+    Discount priority: custom_rate -> discount -> user_level_discount.
+
+    :param original_rate: The original rate for the service.
+    :param custom_rate: The custom rate for the user for a specific service.
+    :param user_discount: The discount for the user for all services.
+    :param user_level_discount: The discount for the user based on the amount of money spent.
+    :param service_auto_rate_format: The number of digits after the decimal point.
+    :return: The resulting price.
+    """
+    price = count_price(original_rate, custom_rate, user_discount, user_level_discount)
+    rounding_precision = decimal.Decimal(10) ** -service_auto_rate_format
+    price = price.quantize(rounding_precision, decimal.ROUND_HALF_UP)
+    return price
