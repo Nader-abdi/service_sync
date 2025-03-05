@@ -38,14 +38,6 @@ def db_test():
 
 
 @pytest.fixture()
-def db_schema_panels(db_test):
-    load_dump('tests/data/panels_ddl.sql', 'test_panels')
-    load_dump('tests/data/panels_test_data.sql', 'test_panels')
-    load_dump('tests/data/panel_template.sql', 'panel__test_panel')
-    load_dump('tests/data/panel__test_panel_data.sql', 'panel__test_panel')
-
-
-@pytest.fixture()
 def service_sync_checker_initial(db_test):
     # ddl
     load_dump('tests/data/panels_ddl.sql', 'test_panels')
