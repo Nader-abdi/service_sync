@@ -1,11 +1,11 @@
 {
     "_meta": {
         "hash": {
-            "sha256": "f7268aa4fb5bd7843f18225f397c1dbbe19dae19754dbb8aecec4e46c2d600bd"
+            "sha256": "e8a217cd2323c14e52e69e92dbce5e4a72e9bff0d70bc6e85dba3f7ec1091359"
         },
         "pipfile-spec": 6,
         "requires": {
-            "python_version": "3.11"
+            "python_version": "3.13"
         },
         "sources": [
             {
