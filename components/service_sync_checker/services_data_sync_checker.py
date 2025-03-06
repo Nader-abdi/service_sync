@@ -246,7 +246,7 @@ def prepare_logs_data(panel_id: int, provider_id: int, service: dict) -> dict[st
 
 
 def get_user_by_apikey_encoded(cursor: MySQLCursorDict, apikey_encoded: str, provider_db: str) -> dict | None:
-    apikey = get_decrypted_key(apikey_encoded.encode(), config)
+    apikey = get_decrypted_key(apikey_encoded.encode(), CRYPTO_CONFIG)
     query = f"""
     SELECT spent FROM `{provider_db}`.`users`
     WHERE `users`.apikey_hash=%(apikey)s and `users`.apikey_hash is not null and `users`.apikey_hash <> ""
