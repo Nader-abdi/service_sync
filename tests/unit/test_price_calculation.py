@@ -3,7 +3,7 @@ from decimal import Decimal
 import pytest
 
 from components.models import CustomRate, UserPriceMode
-from components.price_calculator import count_price, count_price_rounded
+from components.price_calculator import count_provider_rate, count_provider_rate_rounded
 from components.service_sync_checker.services_data_sync_checker import RATE_FORMAT
 
 
@@ -29,7 +29,7 @@ from components.service_sync_checker.services_data_sync_checker import RATE_FORM
     ),
 )
 def test_count_price(original_rate, custom_rate, user_discount, user_level_discount, expected):
-    assert count_price(
+    assert count_provider_rate(
         original_rate,
         custom_rate,
         user_discount,
@@ -47,7 +47,7 @@ def test_count_price(original_rate, custom_rate, user_discount, user_level_disco
     ),
 )
 def test_count_price_rounded(original_rate, custom_rate, user_discount, user_level_discount, expected):
-    assert count_price_rounded(
+    assert count_provider_rate_rounded(
         original_rate,
         custom_rate,
         user_discount,

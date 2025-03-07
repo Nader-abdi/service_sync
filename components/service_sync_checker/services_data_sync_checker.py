@@ -9,9 +9,16 @@ from mysql.connector.cursor import MySQLCursorDict
 from pp_python_libs.crypto import CryptoConfig, get_decrypted_key
 from pydantic import SecretBytes
 
-from components.models import CustomRate
+from components.models import (
+    CustomRate,
+    DependentService,
+    DependentServiceChecked,
+    InternalProviderInfo,
+    Panel,
+    Service,
+)
 from components.monitors import site24_cron_monitor
-from components.price_calculator import count_price_rounded
+from components.price_calculator import count_provider_rate_rounded
 from components.user_levels_discount import get_user_level_discount, is_levels_module_active
 from config import config
 
@@ -24,30 +31,44 @@ CRYPTO_CONFIG = CryptoConfig(
 )
 
 
-def get_internal_providers_dbs(cursor: MySQLCursorDict) -> dict[int, dict[str, Any]]:
+def get_internal_providers_dbs(cursor: MySQLCursorDict) -> dict[int, InternalProviderInfo]:
     query = """
-    SELECT additional_services.provider_id as id, project.db as db, project.id as panel_id
+    SELECT
+        additional_services.provider_id as provider_id,
+        project.db as db,
+        project.id as panel_id
     FROM panels.additional_services
-    left join panels.project on project.site = additional_services.name
-    where additional_services.type = 1 and project.act = 1 and project.id is not null;
+    LEFT JOIN panels.project ON project.site = additional_services.name
+    WHERE
+        additional_services.type = 1
+        AND project.act = 1
+        AND project.id IS NOT NULL;
     """
     cursor.execute(query)
     result_raw: list[dict[str, Any]] = cursor.fetchall()  # type: ignore[assignment]
-    result: dict[int, dict[str, Any]] = {}
+    result: dict[int, InternalProviderInfo] = {}
     for row in result_raw:
-        result[row['id']] = {
-            'db': row['db'],
-            'panel_id': row['panel_id']
-        }
+        result[row['provider_id']] = InternalProviderInfo(
+            provider_id=row['provider_id'],
+            panel_id=row['panel_id'],
+            db=row['db'],
+        )
 
     return result
 
 
-def get_active_panels(cursor: MySQLCursorDict) -> list[dict[str, Any]]:
+def get_active_panels(cursor: MySQLCursorDict) -> list[Panel]:
     query = '''SELECT id, db, service_auto_rate_format, site FROM `panels`.`project` where act = 1 and db <> '';'''
     cursor.execute(query)
     result: list[dict[str, Any]] = cursor.fetchall()  # type: ignore[assignment]
-    return result
+    return [
+        Panel(
+            id=row['id'],
+            db=row['db'],
+            site=row['site'],
+            service_auto_rate_format=row['service_auto_rate_format'],
+        ) for row in result
+    ]
 
 
 def get_internal_providers_ids(cursor: MySQLCursorDict, db_name: str) -> list[dict[str, int]]:
@@ -59,7 +80,7 @@ def get_internal_providers_ids(cursor: MySQLCursorDict, db_name: str) -> list[di
     return result
 
 
-def insert_to_service_sync_queue(cursor: MySQLCursorDict, query_result: list) -> None:
+def insert_to_service_sync_queue(cursor: MySQLCursorDict, services: list[DependentServiceChecked]) -> None:
     query = """
     INSERT INTO `panels`.`panel_service_update`
     (`provider_id`, `service_id`, `rate`, `min`, `max`, `act`, `status`, `run_count`,
@@ -68,7 +89,17 @@ def insert_to_service_sync_queue(cursor: MySQLCursorDict, query_result: list) ->
     (%(provider_id)s, %(service_id)s, %(price)s, %(min)s, %(max)s, %(act)s, 0, 0,
     unix_timestamp(), unix_timestamp(), NULL, 6);
     """  # todo: import type from constants
-    cursor.executemany(query, query_result)
+    data: list[dict[str, Any]] = [
+        {
+            'provider_id': service.panel_service.provider_id,
+            'service_id': service.provider_service.id,
+            'price': service.provider_rate_counted,
+            'min': service.provider_service.min,
+            'max': service.provider_service.max,
+            'act': service.provider_service.act,
+        } for service in services
+    ]
+    cursor.executemany(query, data)
 
 
 def get_user_discount(cursor: MySQLCursorDict, apikey_hash: str, panel_db: str) -> decimal.Decimal | None:
@@ -84,22 +115,29 @@ def get_user_discount(cursor: MySQLCursorDict, apikey_hash: str, panel_db: str) 
 
 def get_provider_services(
         cursor: MySQLCursorDict,
-        provider_id: int,
-        provider_db: str,
-        panel_db: str,
-) -> list[dict[str, Any]]:
+        provider: InternalProviderInfo,
+        panel: Panel,
+) -> list[DependentService]:
     query = f"""
         SELECT
             panel_services.id AS panel_service_id,
-            panel_services.provider_id AS provider_id,
-            panel_services.provider_rate AS panel_provider_rate
-            provider_services.id AS service_id,
-            provider_services.min AS min,
-            provider_services.max AS max,
-            provider_services.act AS act,
-            provider_services.price AS price,
-        FROM {panel_db}.services AS panel_services
-        LEFT JOIN {provider_db}.services provider_services ON provider_services.id = panel_services.provider_service_id
+            panel_services.provider_id AS panel_provider_id,
+            panel_services.provider_rate AS panel_provider_rate,
+            panel_services.min AS panel_min,
+            panel_services.max AS panel_max,
+            panel_services.act AS panel_act,
+            panel_services.price AS panel_price,
+
+            provider_services.id AS provider_service_id,
+            provider_services.provider_id AS provider_provider_id,
+            provider_services.provider_rate AS provider_provider_rate,
+            provider_services.min AS provider_min,
+            provider_services.max AS provider_max,
+            provider_services.act AS provider_act,
+            provider_services.price AS provider_price
+
+        FROM {panel.db}.services AS panel_services
+        LEFT JOIN {provider.db}.services provider_services ON provider_services.id = panel_services.provider_service_id
         WHERE
             panel_services.provider_id = %(provider_id)s
             AND panel_services.auto_rate = 1
@@ -107,38 +145,97 @@ def get_provider_services(
             AND panel_services.deleted = 0
             AND provider_services.deleted = 0;
         """
-    cursor.execute(query, {'provider_id': provider_id})
-    provider_services: list[dict[str, Any]] = cursor.fetchall()  # type: ignore[assignment]
-    return provider_services
+    cursor.execute(query, {'provider_id': provider.provider_id})
+    rows: list[dict[str, Any]] = cursor.fetchall()  # type: ignore[assignment]
+    services = [
+        DependentService(
+            panel_service=Service(
+                id=row['panel_service_id'],
+                price=row['panel_price'],
+                provider_id=row['panel_provider_id'],
+                provider_rate=row['panel_provider_rate'],
+                min=row['panel_min'],
+                max=row['panel_max'],
+                act=row['panel_act'],
+            ),
+            provider_service=Service(
+                id=row['provider_service_id'],
+                price=row['provider_price'],
+                provider_id=row['provider_provider_id'],
+                provider_rate=row['provider_provider_rate'],
+                min=row['provider_min'],
+                max=row['provider_max'],
+                act=row['provider_act'],
+            )
+        ) for row in rows
+    ]
+    return services
+
+
+def validate_dependent_price(
+        panel_service: Service,
+        provider_service: Service,
+        custom_rate: CustomRate | None,
+        discount: decimal.Decimal | None,
+        user_level_discount: decimal.Decimal | None,
+        service_auto_rate_format: int,
+) -> tuple[bool, decimal.Decimal]:
+    """
+    Validate the price of the dependent services.
+
+    Errors are considered as "valid" result to avoid creating sync tasks multiple times.
+
+    :param panel_service:
+    :param provider_service:
+    :param custom_rate:
+    :param discount:
+    :param user_level_discount:
+    :param service_auto_rate_format:
+    :return:
+    """
+    try:
+        expected_provider_rate = count_provider_rate_rounded(
+            provider_service.price,
+            custom_rate,
+            discount,
+            user_level_discount,
+            service_auto_rate_format,
+        )
+
+        if expected_provider_rate == 0 or expected_provider_rate > PRICE_LIMIT:
+            return True, expected_provider_rate
+
+        return expected_provider_rate == panel_service.provider_rate, expected_provider_rate
+    except Exception as e:
+        logging.exception(e)
+        return True, decimal.Decimal(0)
 
 
 def select_incompatible_price_services(
-        provider_services: list[dict[str, Any]],
+        dependent_services: list[DependentService],
         custom_rates: dict[int, CustomRate],
         discount: decimal.Decimal | None,
         user_level_discount: decimal.Decimal | None,
         service_auto_rate_format: int,
-) -> list[dict[str, Any]]:
+) -> list[DependentServiceChecked]:
     incompatible_price_services = []
-    for provider_service in provider_services:
-        try:
-            price = count_price_rounded(
-                provider_service['price'],
-                custom_rates.get(provider_service['service_id'], None),
-                discount,
-                user_level_discount,
-                service_auto_rate_format,
+    for pair in dependent_services:
+        is_valid, provider_rate_counted = validate_dependent_price(
+            pair.panel_service,
+            pair.provider_service,
+            custom_rates.get(pair.provider_service.id, None),
+            discount,
+            user_level_discount,
+            service_auto_rate_format,
+        )
+        if not is_valid:
+            incompatible_price_services.append(
+                DependentServiceChecked(
+                    panel_service=pair.panel_service,
+                    provider_service=pair.provider_service,
+                    provider_rate_counted=provider_rate_counted,
+                )
             )
-            provider_service['counted_price'] = price
-
-            if price == 0 or price > PRICE_LIMIT:
-                continue
-
-            if price != provider_service['panel_provider_rate']:
-                incompatible_price_services.append(provider_service)
-        except Exception as e:
-            logging.exception(e)
-            continue
     return incompatible_price_services
 
 
@@ -197,14 +294,14 @@ def insert_to_error_logs(cursor: MySQLCursorDict, data: list) -> None:
         logging.exception(e)
 
 
-def prepare_logs_data(panel_id: int, provider_id: int, service: dict) -> dict[str, Any]:
+def prepare_logs_data(panel_id: int, provider_id: int, service: DependentServiceChecked) -> dict[str, Any]:
     return {
         'panel_id': panel_id,
-        'service_id': service['panel_service_id'],
+        'service_id': service.panel_service.id,
         'provider_id': provider_id,
-        'provider_service_id': service['service_id'],
-        'provider_rate': service['panel_provider_rate'],
-        'provider_rate_counted': service['counted_price']
+        'provider_service_id': service.provider_service.id,
+        'provider_rate': service.panel_service.provider_rate,
+        'provider_rate_counted': service.provider_rate_counted,
     }
 
 
@@ -221,57 +318,54 @@ def get_user_by_apikey_encoded(cursor: MySQLCursorDict, apikey_encoded: str, pro
 def check_panel_provider_services(
         connection: MySQLConnectionAbstract,
         cursor: MySQLCursorDict,
-        panel: dict[str, Any],
-        provider_id: int,
-        provider_db: str,
-        provider_panel_id: int,
+        panel: Panel,
+        provider: InternalProviderInfo,
         provider_key: str,
         insert_sync_tasks: bool,
 ) -> list:
     logs_data: list[dict[str, Any]] = []
 
-    custom_rates, discount = get_panel_custom_rates(cursor, provider_key, provider_db)
+    custom_rates, discount = get_panel_custom_rates(cursor, provider_key, provider.db)
     user_level_discount = None
 
-    user = get_user_by_apikey_encoded(cursor, provider_key, provider_db)
+    user = get_user_by_apikey_encoded(cursor, provider_key, provider.db)
     if not user:
         return logs_data
 
     try:
-        level_module_check = is_levels_module_active(cursor, provider_panel_id)
+        level_module_check = is_levels_module_active(cursor, provider.panel_id)
         if level_module_check:
             user_level_discount = get_user_level_discount(
                 cursor,
                 float(user['spent']),
-                provider_db
+                provider.db,
             )
 
     except Exception as e:
         logging.exception(e)
         user_level_discount = None
 
-    provider_services = get_provider_services(
+    services = get_provider_services(
         cursor,
-        provider_id,
-        provider_db,
-        panel['db'],
+        provider,
+        panel,
     )
 
-    result = select_incompatible_price_services(
-        provider_services,
+    incompatible_services: list[DependentServiceChecked] = select_incompatible_price_services(
+        services,
         custom_rates,
         discount,
         user_level_discount,
-        RATE_FORMAT
+        RATE_FORMAT,
     )
 
-    if result:
-        for service in result:
-            log_record = prepare_logs_data(panel['id'], provider_id, service)
+    if incompatible_services:
+        for service in incompatible_services:
+            log_record = prepare_logs_data(panel.id, provider.provider_id, service)
             logs_data.append(log_record)
 
         if insert_sync_tasks:
-            insert_to_service_sync_queue(cursor, result)
+            insert_to_service_sync_queue(cursor, incompatible_services)
             connection.commit()
 
     return logs_data
@@ -279,13 +373,13 @@ def check_panel_provider_services(
 def check_panel_services(
         connection: MySQLConnectionAbstract,
         cursor: MySQLCursorDict,
-        panel: dict[str, Any],
-        providers_dbs: dict[int, dict[str, Any]],
+        panel: Panel,
+        providers: dict[int, InternalProviderInfo],
         insert_sync_tasks: bool,
 ) -> None:
     logs_data = []
-    panel_internal_providers = get_internal_providers_ids(cursor, panel['db'])
-    providers_keys = get_panel_users_key(cursor, panel['id'])
+    panel_internal_providers = get_internal_providers_ids(cursor, panel.db)
+    providers_keys = get_panel_users_key(cursor, panel.id)
 
     for provider in panel_internal_providers:
         provider_id = provider['provider_id']
@@ -294,19 +388,16 @@ def check_panel_services(
         if provider_key is None:
             continue
 
-        if provider_id not in providers_dbs:
+        if provider_id not in providers:
             continue
 
-        provider_db = providers_dbs[provider_id]['db']
-        provider_panel_id = providers_dbs[provider_id]['panel_id']
+        provider_info = providers[provider_id]
 
         provider_logs = check_panel_provider_services(
             connection,
             cursor,
             panel,
-            provider_id,
-            provider_db,
-            provider_panel_id,
+            provider_info,
             provider_key,
             insert_sync_tasks,
         )
@@ -314,7 +405,7 @@ def check_panel_services(
         logs_data.extend(provider_logs)
 
     if logs_data:
-        logging.info(panel['site'])
+        logging.info(panel.site)
         insert_to_error_logs(cursor, logs_data)
         connection.commit()
 
@@ -331,16 +422,13 @@ def main(insert_sync_tasks: bool) -> None:
     try:
         cursor: MySQLCursorDict = connection.cursor(dictionary=True)  # type: ignore[assignment]
         active_panels = get_active_panels(cursor)
-        logging.info('Active panels count: %s', len(active_panels))
-        providers_dbs = get_internal_providers_dbs(cursor)
-        logging.info('Providers dbs count: %s', len(providers_dbs))
+        providers = get_internal_providers_dbs(cursor)
         for panel in active_panels:
-            logging.info('Active panel: %s', panel)
             check_panel_services(
                 connection,
                 cursor,
                 panel,
-                providers_dbs,
+                providers,
                 insert_sync_tasks,
             )
 

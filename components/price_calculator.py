@@ -3,7 +3,7 @@ import decimal
 from components.models import CustomRate, UserPriceMode
 
 
-def count_price(
+def count_provider_rate(
         original_rate: decimal.Decimal,
         custom_rate: CustomRate | None,
         user_discount: decimal.Decimal | None,
@@ -33,7 +33,7 @@ def count_price(
     return price
 
 
-def count_price_rounded(
+def count_provider_rate_rounded(
         original_rate: decimal.Decimal,
         custom_rate: CustomRate | None,
         user_discount: decimal.Decimal | None,
@@ -51,7 +51,7 @@ def count_price_rounded(
     :param service_auto_rate_format: The number of digits after the decimal point.
     :return: The resulting price.
     """
-    price = count_price(original_rate, custom_rate, user_discount, user_level_discount)
+    price = count_provider_rate(original_rate, custom_rate, user_discount, user_level_discount)
     rounding_precision = decimal.Decimal(10) ** -service_auto_rate_format
     price = price.quantize(rounding_precision, decimal.ROUND_HALF_UP)
     return price
