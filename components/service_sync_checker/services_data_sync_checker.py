@@ -329,6 +329,7 @@ def main(insert_sync_tasks: bool) -> None:
 
             if logs_data:
                 insert_to_error_logs(cursor, logs_data)
+                connection.commit()
     except Exception as e:
         logging.exception(e)
     finally:
