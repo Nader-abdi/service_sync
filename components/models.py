@@ -4,6 +4,15 @@ from enum import IntEnum
 from pydantic import BaseModel
 
 
+class ServiceSyncType(IntEnum):
+    EDIT_SERVICE = 1
+    EDIT_DISCOUNT = 2
+    EDIT_CUSTOM_RATE = 3
+    CHANGE_LEVEL = 4
+    EDIT_LEVEL_SERVICE_DISCOUNT = 5
+    SERVICE_SYNC_CHECKER = 6
+
+
 class UserPriceMode(IntEnum):
     VALUE = 0
     PERCENT = 1

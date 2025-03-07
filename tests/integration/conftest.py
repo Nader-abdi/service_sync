@@ -29,11 +29,15 @@ def db_test():
     try:
         cur.execute(f'CREATE DATABASE {config["db"][0]["database"]};')
         cur.execute(f'CREATE DATABASE panel__test_panel;')
+        cur.execute(f'CREATE DATABASE panel__panel_1;')
+        cur.execute(f'CREATE DATABASE panel__panel_2;')
         con.commit()
         yield
     finally:
         cur.execute(f'DROP DATABASE IF EXISTS {config["db"][0]["database"]}')
         cur.execute(f'DROP DATABASE IF EXISTS panel__test_panel')
+        cur.execute(f'DROP DATABASE IF EXISTS panel__panel_1;')
+        cur.execute(f'DROP DATABASE IF EXISTS panel__panel_2;')
         con.close()
 
 
@@ -50,6 +54,23 @@ def service_sync_checker_initial(db_test):
 @pytest.fixture()
 def panel_user_levels_discount_data(service_sync_checker_initial):
     load_dump('tests/data/panel_user_levels_data.sql', 'panel__test_panel')
+
+
+@pytest.fixture
+def db_ddl(db_test):
+    load_dump('tests/data/panels_ddl.sql', 'test_panels')
+    load_dump('tests/data/panel_template.sql', 'panel__test_panel')
+    load_dump('tests/data/panel_template.sql', 'panel__panel_1')
+    load_dump('tests/data/panel_template.sql', 'panel__panel_2')
+
+
+@pytest.fixture()
+def provider_with_services(db_ddl):
+    load_dump('tests/data/panels_project_data.sql', 'test_panels')
+    load_dump('tests/data/panel1/panel__panel1_test_users.sql', 'panel__panel_1')
+    load_dump('tests/data/panel1/panel__panel1_test_services.sql', 'panel__panel_1')
+    load_dump('tests/data/panel2/panel__panel2_test_services.sql', 'panel__panel_2')
+    load_dump('tests/data/panel1/panel__panel1_test_user_prices.sql', 'panel__panel_1')
 
 
 @pytest.fixture()

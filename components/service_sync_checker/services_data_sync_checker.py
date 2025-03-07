@@ -16,6 +16,7 @@ from components.models import (
     InternalProviderInfo,
     Panel,
     Service,
+    ServiceSyncType,
 )
 from components.monitors import site24_cron_monitor
 from components.price_calculator import count_provider_rate_rounded
@@ -37,8 +38,8 @@ def get_internal_providers_dbs(cursor: MySQLCursorDict) -> dict[int, InternalPro
         additional_services.provider_id as provider_id,
         project.db as db,
         project.id as panel_id
-    FROM panels.additional_services
-    LEFT JOIN panels.project ON project.site = additional_services.name
+    FROM additional_services
+    LEFT JOIN project ON project.site = additional_services.name
     WHERE
         additional_services.type = 1
         AND project.act = 1
@@ -58,7 +59,7 @@ def get_internal_providers_dbs(cursor: MySQLCursorDict) -> dict[int, InternalPro
 
 
 def get_active_panels(cursor: MySQLCursorDict) -> list[Panel]:
-    query = '''SELECT id, db, service_auto_rate_format, site FROM `panels`.`project` where act = 1 and db <> '';'''
+    query = '''SELECT id, db, service_auto_rate_format, site FROM project where act = 1 and db <> '';'''
     cursor.execute(query)
     result: list[dict[str, Any]] = cursor.fetchall()  # type: ignore[assignment]
     return [
@@ -82,13 +83,13 @@ def get_internal_providers_ids(cursor: MySQLCursorDict, db_name: str) -> list[di
 
 def insert_to_service_sync_queue(cursor: MySQLCursorDict, services: list[DependentServiceChecked]) -> None:
     query = """
-    INSERT INTO `panels`.`panel_service_update`
+    INSERT INTO panel_service_update
     (`provider_id`, `service_id`, `rate`, `min`, `max`, `act`, `status`, `run_count`,
     `created_at`, `updated_at`, `processing_time`, `type`)
     VALUES
     (%(provider_id)s, %(service_id)s, %(price)s, %(min)s, %(max)s, %(act)s, 0, 0,
-    unix_timestamp(), unix_timestamp(), NULL, 6);
-    """  # todo: import type from constants
+    unix_timestamp(), unix_timestamp(), NULL, %(type)s);
+    """
     data: list[dict[str, Any]] = [
         {
             'provider_id': service.panel_service.provider_id,
@@ -97,6 +98,7 @@ def insert_to_service_sync_queue(cursor: MySQLCursorDict, services: list[Depende
             'min': service.provider_service.min,
             'max': service.provider_service.max,
             'act': service.provider_service.act,
+            'type': ServiceSyncType.SERVICE_SYNC_CHECKER,
         } for service in services
     ]
     cursor.executemany(query, data)
@@ -240,7 +242,7 @@ def select_incompatible_price_services(
 
 
 def get_panel_users_key(cursor: MySQLCursorDict, panel_id: int) -> dict:
-    query = '''SELECT login_hash, provider_id FROM `panels`.`user_services` where panel_id = %(panel_id)s'''
+    query = '''SELECT login_hash, provider_id FROM user_services where panel_id = %(panel_id)s'''
     cursor.execute(query, {'panel_id': panel_id})
     raw_results: list[dict[str, Any]] = cursor.fetchall()  # type: ignore[assignment]
     return {raw_result['provider_id']: raw_result['login_hash'] for raw_result in raw_results}
@@ -280,7 +282,7 @@ def get_panel_custom_rates(
 
 
 def insert_to_error_logs(cursor: MySQLCursorDict, data: list) -> None:
-    sql = """INSERT INTO panels.panel_service_sync_errors
+    sql = """INSERT INTO panel_service_sync_errors
     (panel_id, service_id, provider_id, provider_service_id, provider_rate,
     provider_rate_counted, created_at)
     VALUES
@@ -410,14 +412,14 @@ def check_panel_services(
         connection.commit()
 
 
-@site24_cron_monitor(config.get('service_sync_v2', {}).get('service_sync_checker_monitor', ''))
 def main(insert_sync_tasks: bool) -> None:
     db_config = config['db'][0]
     connection: MySQLConnectionAbstract = mysql.connector.connect(
         host=db_config['host'],
         user=db_config['user'],
         passwd=db_config['password'],
-        port=db_config['port'] if 'port' in db_config else 3306
+        port=db_config['port'] if 'port' in db_config else 3306,
+        database=db_config['database'],
     )  # type: ignore[assignment]
     try:
         cursor: MySQLCursorDict = connection.cursor(dictionary=True)  # type: ignore[assignment]
@@ -438,6 +440,7 @@ def main(insert_sync_tasks: bool) -> None:
         connection.close()
 
 
+@site24_cron_monitor(config.get('service_sync_v2', {}).get('service_sync_checker_monitor', ''))
 def run(insert_sync_tasks: bool = False) -> None:
     start_time = time.time()
     main(insert_sync_tasks)
