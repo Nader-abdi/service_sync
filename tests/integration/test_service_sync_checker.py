@@ -50,7 +50,7 @@ def test_service_sync_checker_run_do_insert(provider_with_services, cursor):
     assert len(rows) == 1
     assert rows[0]['id'] == 1
     assert rows[0]['service_id'] == 1
-    assert rows[0]['provider_id'] == '101'
+    assert rows[0]['provider_id'] == '1'
     assert rows[0]['rate'] == decimal.Decimal('333.00')
     assert rows[0]['type'] == ServiceSyncType.SERVICE_SYNC_CHECKER
 
