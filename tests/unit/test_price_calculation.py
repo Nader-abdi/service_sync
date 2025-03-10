@@ -44,6 +44,19 @@ def test_count_price(original_rate, custom_rate, user_discount, user_level_disco
         (Decimal('0.0010'), CustomRate(price=Decimal(94), percent=UserPriceMode.PERCENT), None, None, Decimal('0.0009')),
         (Decimal('0.0010'), CustomRate(price=Decimal(95), percent=UserPriceMode.PERCENT), None, None, Decimal('0.0010')),
         (Decimal('0.0010'), CustomRate(price=Decimal(99), percent=UserPriceMode.PERCENT), None, None, Decimal('0.0010')),
+
+        # testcases from https://github.com/perfectpanel/Panels
+        # https://github.com/perfectpanel/Panels/blob/master/tests/unit/services/GetServicePriceServiceTest.php#L68
+        (Decimal('0.0'), CustomRate(price=Decimal(1), percent=UserPriceMode.PERCENT), None, None, Decimal('0.0')),
+        (Decimal('0.00001'), CustomRate(price=Decimal(1), percent=UserPriceMode.PERCENT), None, None, Decimal('0.0001')),
+
+        # https://github.com/perfectpanel/Panels/blob/master/tests/unit/services/GetServicePriceServiceTest.php#L83
+        (Decimal('0.0001'), CustomRate(price=Decimal(200), percent=UserPriceMode.PERCENT), None, None, Decimal('0.0002')),
+        (Decimal('0.0001'), CustomRate(price=Decimal('0.5'), percent=UserPriceMode.VALUE), None, None, Decimal('0.5')),
+
+        # https://github.com/perfectpanel/Panels/blob/master/tests/unit/services/GetServicePriceServiceTest.php#L100
+        (Decimal('0.0001'), None, Decimal(10), None, Decimal('0.0001')),
+        (Decimal('0.00001'), None, Decimal(10), None, Decimal('0.0001')),
     ),
 )
 def test_count_price_rounded(original_rate, custom_rate, user_discount, user_level_discount, expected):

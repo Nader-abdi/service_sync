@@ -1,11 +1,12 @@
 import hashlib
 from contextlib import contextmanager
 from datetime import datetime
-from typing import Any
+from typing import Any, Generator
 
 from mysql.connector.abstracts import MySQLConnectionAbstract
 from pp_python_libs import crypto
 
+from components.models import CustomRate
 from components.service_sync_checker.services_data_sync_checker import CRYPTO_CONFIG
 from tests.helpers.dump import load_dump
 
@@ -31,7 +32,7 @@ def create_panel(
         panel_db: str,
         connection: MySQLConnectionAbstract,
         attributes: dict[str, Any],
-):
+) -> Generator[dict[str, dict[str, Any]], None, None]:
     cur = connection.cursor(dictionary=True)
     site = f'test-panel-{panel_id}.test'
     project_attributes = {
@@ -198,7 +199,10 @@ def create_panel(
     )
     connection.commit()
     load_dump('tests/data/panel_template.sql', panel_db)
-    yield
+    yield {
+        'panel': project_attributes,
+        'provider': provider_attributes,
+    }
     cur.execute(f'DROP DATABASE IF EXISTS {panel_db};')
     connection.commit()
 
@@ -372,4 +376,29 @@ def connect_panel_as_provider(
 
     cur = connection.cursor(dictionary=True)
     cur.execute(INSERT_USER_SERVICES, user_service_attributes)
+    connection.commit()
+
+
+def set_panel_user_custom_rates(
+        panel: dict[str, Any],
+        user_id: int,
+        service_id: int,
+        custom_rate: CustomRate,
+        connection: MySQLConnectionAbstract,
+):
+    query = f"""
+    INSERT INTO {panel["db"]}.user_prices (`uid`, `sid`, `price`, `percent`) VALUES
+    (%(user_id)s, %(service_id)s, %(price)s, %(percent)s)
+    """
+
+    cur = connection.cursor(dictionary=True)
+    cur.execute(
+        query,
+        {
+            'user_id': user_id,
+            'service_id': service_id,
+            'price': custom_rate.price,
+            'percent': custom_rate.percent
+        }
+    )
     connection.commit()

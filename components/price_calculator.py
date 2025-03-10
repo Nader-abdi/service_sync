@@ -2,6 +2,8 @@ import decimal
 
 from components.models import CustomRate, UserPriceMode
 
+MIN_PRICE = decimal.Decimal('0.0001')  # TODO check value. It is set in config and always is static.
+
 
 def count_provider_rate(
         original_rate: decimal.Decimal,
@@ -33,6 +35,18 @@ def count_provider_rate(
     return price
 
 
+def format_price(price: decimal.Decimal) -> decimal.Decimal:
+    """
+    Format the price based on the minimum price.
+
+    :param price: The price to format.
+    :return: The formatted price.
+    """
+    min_price = MIN_PRICE
+    if price != 0 and price < min_price:
+        return min_price
+    return price
+
 def count_provider_rate_rounded(
         original_rate: decimal.Decimal,
         custom_rate: CustomRate | None,
@@ -52,6 +66,7 @@ def count_provider_rate_rounded(
     :return: The resulting price.
     """
     price = count_provider_rate(original_rate, custom_rate, user_discount, user_level_discount)
+    price = format_price(price)
     rounding_precision = decimal.Decimal(10) ** -service_auto_rate_format
     price = price.quantize(rounding_precision, decimal.ROUND_HALF_UP)
     return price

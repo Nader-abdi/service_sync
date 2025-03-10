@@ -1,3 +1,5 @@
+from typing import Any
+
 import mysql.connector
 import pytest
 
@@ -77,7 +79,11 @@ def panel__panel_1(db_ddl, connection):
 
 
 @pytest.fixture
-def panel_1_as_provider_to_panel_2(panel__panel_1, panel__panel_2, connection):
+def panel_2_as_user_of_panel_1(
+        panel__panel_1,
+        panel__panel_2,
+        connection
+) -> dict[str, Any]:
     user = create_user(
         panel_db='panel__panel_1',
         connection=connection,
@@ -91,7 +97,16 @@ def panel_1_as_provider_to_panel_2(panel__panel_1, panel__panel_2, connection):
             'currency': 'USD',
         }
     )
-    connect_panel_as_provider(2, 1, user, connection)
+    return user
+
+
+@pytest.fixture
+def panel_1_as_provider_to_panel_2(
+        panel_2_as_user_of_panel_1,
+        connection,
+) -> dict[str, Any]:
+    connect_panel_as_provider(2, 1, panel_2_as_user_of_panel_1, connection)
+    return panel_2_as_user_of_panel_1
 
 
 @pytest.fixture
