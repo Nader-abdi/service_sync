@@ -1,17 +1,15 @@
 import decimal
-from typing import Any
 
-from mysql.connector.cursor import MySQLCursorDict
+from sqlalchemy import Connection, text
 
 USER_LEVELS_MODULE_ID = 10
 MODULE_STATUS_ENABLED = 1
 
 
-def get_user_level_discount(cursor: MySQLCursorDict, users_spent: float, panel_db: str) -> decimal.Decimal | None:
-    user_levels_query = f"SELECT total_spent, discount FROM `{panel_db}`.`user_levels` ORDER BY `total_spent` ASC"
+def get_user_level_discount(connection: Connection, users_spent: float, panel_db: str) -> decimal.Decimal | None:
+    user_levels_query = text(f"SELECT total_spent, discount FROM `{panel_db}`.`user_levels` ORDER BY `total_spent` ASC")
 
-    cursor.execute(user_levels_query)
-    user_levels: list[dict[str, Any]] = cursor.fetchall()  # type: ignore[assignment]
+    user_levels = connection.execute(user_levels_query).mappings().all()
     if not user_levels:
         return None
 
@@ -24,16 +22,18 @@ def get_user_level_discount(cursor: MySQLCursorDict, users_spent: float, panel_d
     return decimal.Decimal(user_level['discount'])
 
 
-def is_levels_module_active(cursor: MySQLCursorDict, panel_id: int, database: str = 'panels') -> bool:
+def is_levels_module_active(connection: Connection, panel_id: int, database: str = 'panels') -> bool:
     query = f"""
-    SELECT count(*) as cnt FROM `{database}`.`panel_modules`
-    WHERE panel_id=%(panel_id)s AND module_id=%(module_id)s AND status=%(status)s;
+    SELECT count(*) as cnt FROM {database}.panel_modules
+    WHERE panel_id = :panel_id AND module_id = :module_id AND status = :status;
     """
 
-    cursor.execute(query, {
-        'panel_id': panel_id,
-        'module_id': USER_LEVELS_MODULE_ID,
-        'status': MODULE_STATUS_ENABLED
-    })
-    result: dict[str, int] = cursor.fetchone()  # type: ignore[assignment]
+    result = connection.execute(
+        text(query),
+        {
+            'panel_id': panel_id,
+            'module_id': USER_LEVELS_MODULE_ID,
+            'status': MODULE_STATUS_ENABLED
+        },
+    ).mappings().one()
     return bool(result) and result.get('cnt', 0) > 0

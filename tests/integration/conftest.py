@@ -1,10 +1,12 @@
 from typing import Any
 
-import mysql.connector
 import pytest
 
 from decimal import Decimal
 
+from sqlalchemy import text
+
+from components.db.mysql import get_db_engine
 from config import config
 from tests.helpers.data import create_panel, create_service, create_user, connect_panel_as_provider
 from tests.helpers.dump import load_dump
@@ -14,35 +16,32 @@ config['db_activity'][0]['database'] = 'test_panels'
 config['master_key'] = 'e5c1f2f2661f0ef442dbbcb893de1d75'
 
 
-def get_connection(db=None):
-    db_config = config['db'][0]
-    connection = mysql.connector.connect(
-        host=db_config['host'],
-        user=db_config['user'],
-        passwd=db_config['password'],
-        port=db_config['port'] if 'port' in db_config else 3306,
-        database=db,
+@pytest.fixture
+def engine_base():
+    engine = get_db_engine(
+        username=config['db'][0]['user'],
+        password=config['db'][0]['password'],
+        host=config['db'][0]['host'],
+        port=config['db'][0]['port'],
+        database=None,
     )
-    return connection
+    yield engine
+    engine.dispose()
 
 
 @pytest.fixture
-def db_test():
-    con = get_connection()
-    cur = con.cursor()
-
-    try:
-        cur.execute(f'CREATE DATABASE {config["db"][0]["database"]};')
-        cur.execute(f'CREATE DATABASE panel__test_panel;')
-        cur.execute(f'CREATE DATABASE panel__panel_1;')
-        cur.execute(f'CREATE DATABASE panel__panel_2;')
+def db_test(engine_base):
+    with engine_base.connect() as con:
+        con.execute(text(f'CREATE DATABASE {config["db"][0]["database"]};'))
+        con.execute(text(f'CREATE DATABASE panel__test_panel;'))
+        con.execute(text(f'CREATE DATABASE panel__panel_1;'))
+        con.execute(text(f'CREATE DATABASE panel__panel_2;'))
         con.commit()
         yield
-    finally:
-        cur.execute(f'DROP DATABASE IF EXISTS {config["db"][0]["database"]}')
-        cur.execute(f'DROP DATABASE IF EXISTS panel__test_panel')
-        cur.execute(f'DROP DATABASE IF EXISTS panel__panel_1;')
-        cur.execute(f'DROP DATABASE IF EXISTS panel__panel_2;')
+        con.execute(text(f'DROP DATABASE IF EXISTS {config["db"][0]["database"]}'))
+        con.execute(text(f'DROP DATABASE IF EXISTS panel__test_panel'))
+        con.execute(text(f'DROP DATABASE IF EXISTS panel__panel_1;'))
+        con.execute(text(f'DROP DATABASE IF EXISTS panel__panel_2;'))
         con.close()
 
 
@@ -237,15 +236,13 @@ def service_sync_checker_initial(db_test):
 
 @pytest.fixture
 def connection():
-    con = get_connection(
-        db=config['db'][0]['database'],
+    engine = get_db_engine(
+        username=config['db'][0]['user'],
+        password=config['db'][0]['password'],
+        host=config['db'][0]['host'],
+        port=config['db'][0]['port'],
+        database=config['db'][0]['database'],
     )
-    try:
+    with engine.connect() as con:
         yield con
-    finally:
-        con.close()
-
-@pytest.fixture()
-def cursor(connection):
-    cur = connection.cursor(dictionary=True)
-    yield cur
+    engine.dispose()

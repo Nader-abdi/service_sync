@@ -1,5 +1,8 @@
 import pytest
 import decimal
+
+from sqlalchemy import text
+
 from components import user_levels_discount
 from components.models import ServiceSyncType
 from components.service_sync_checker.services_data_sync_checker import main
@@ -15,26 +18,32 @@ from components.service_sync_checker.services_data_sync_checker import main
     [1000, decimal.Decimal(15)],
     [10000, decimal.Decimal(15)],
 ])
-def test_get_user_level_discount(panel_user_levels_discount_data, cursor, users_spent, percent):
+def test_get_user_level_discount(panel_user_levels_discount_data, connection, users_spent, percent):
     assert user_levels_discount.get_user_level_discount(
-        cursor, users_spent, panel_db='panel__test_panel') == percent
+        connection,
+        users_spent,
+        panel_db='panel__test_panel',
+    ) == percent
 
 
 @pytest.mark.parametrize('users_spent, percent', [
     [0, None],
     [1000, None],
 ])
-def test_get_user_level_discount_no_levels(service_sync_checker_initial, cursor, users_spent, percent):
+def test_get_user_level_discount_no_levels(service_sync_checker_initial, connection, users_spent, percent):
     assert user_levels_discount.get_user_level_discount(
-        cursor, users_spent, panel_db='panel__test_panel') == percent
+        connection,
+        users_spent,
+        panel_db='panel__test_panel',
+    ) == percent
 
 
 @pytest.mark.parametrize('panel_id, result', [[1, True], [2, False], [3, False]])
-def test_is_levels_module_active(service_sync_checker_initial, panel_id, result, cursor):
-    assert user_levels_discount.is_levels_module_active(cursor, panel_id, 'test_panels') == result
+def test_is_levels_module_active(service_sync_checker_initial, panel_id, result, connection):
+    assert user_levels_discount.is_levels_module_active(connection, panel_id, 'test_panels') == result
 
 
-def test_service_sync_checker_run_do_insert(provider_with_services, cursor):
+def test_service_sync_checker_run_do_insert(provider_with_services, connection):
     """
     Service 1 – valid rate, no discount, no custom rate
     Service 2 – valid rate, custom rate with fixed price
@@ -44,8 +53,7 @@ def test_service_sync_checker_run_do_insert(provider_with_services, cursor):
 
     main(insert_sync_tasks=True)
 
-    cursor.execute("SELECT * FROM panel_service_update ORDER BY id;")
-    rows = cursor.fetchall()
+    rows = connection.execute(text("SELECT * FROM panel_service_update ORDER BY id;")).mappings().all()
 
     assert len(rows) == 1
     assert rows[0]['id'] == 1
@@ -54,8 +62,7 @@ def test_service_sync_checker_run_do_insert(provider_with_services, cursor):
     assert rows[0]['rate'] == decimal.Decimal('333.00')
     assert rows[0]['type'] == ServiceSyncType.SERVICE_SYNC_CHECKER
 
-    cursor.execute("SELECT * FROM panel_service_sync_errors ORDER BY id;")
-    rows = cursor.fetchall()
+    rows = connection.execute(text("SELECT * FROM panel_service_sync_errors ORDER BY id;")).mappings().all()
 
     assert len(rows) == 1
     assert rows[0]['id'] == 1
@@ -65,16 +72,14 @@ def test_service_sync_checker_run_do_insert(provider_with_services, cursor):
     assert rows[0]['provider_rate'] == decimal.Decimal('3333.00')
 
 
-def test_service_sync_checker_run_no_insert(provider_with_services, cursor):
+def test_service_sync_checker_run_no_insert(provider_with_services, connection):
     main(insert_sync_tasks=False)
 
-    cursor.execute("SELECT * FROM panel_service_update ORDER BY id;")
-    rows = cursor.fetchall()
+    rows = connection.execute(text("SELECT * FROM panel_service_update ORDER BY id;")).mappings().all()
 
     assert len(rows) == 0
 
-    cursor.execute("SELECT * FROM panel_service_sync_errors ORDER BY id;")
-    rows = cursor.fetchall()
+    rows = connection.execute(text("SELECT * FROM panel_service_sync_errors ORDER BY id;")).mappings().all()
 
     assert len(rows) == 1
     assert rows[0]['id'] == 1

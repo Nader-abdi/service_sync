@@ -3,8 +3,8 @@ from contextlib import contextmanager
 from datetime import datetime
 from typing import Any, Generator
 
-from mysql.connector.abstracts import MySQLConnectionAbstract
 from pp_python_libs import crypto
+from sqlalchemy import text, Connection
 
 from components.models import CustomRate
 from components.service_sync_checker.services_data_sync_checker import CRYPTO_CONFIG
@@ -12,17 +12,17 @@ from tests.helpers.dump import load_dump
 
 INSERT_PROJECT_QUERY = """
 INSERT INTO `project` (`id`, `code`, `cid`, `site`, `name`, `subdomain`, `skype`, `expired`, `date`, `act`, `hide`, `child_panel`, `provider_id`, `folder`, `folder_content`, `theme_custom`, `theme_default`, `list_styles`, `list_scripts`, `ssl`, `theme_path`, `assets_updated_at`, `rtl`, `utc`, `db`, `db_archived`, `apikey_hash`, `plan`, `tariff`, `last_count`, `current_count`, `forecast_count`, `paypal`, `type`, `lang`, `language_id`, `currency`, `seo`, `comments`, `mentions`, `mentions_wo_hashtag`, `mentions_custom`, `mentions_hashtag`, `mentions_follower`, `mentions_likes`, `seo_package`, `writing`, `drip_feed`, `userpass`, `validation`, `start_count`, `getstatus`, `custom`, `custom_header`, `custom_footer`, `seo_title`, `seo_desc`, `seo_key`, `package`, `captcha`, `logo`, `favicon`, `public_service_list`, `ticket_system`, `registration_page`, `terms_checkbox`, `skype_field`, `name_fields`, `name_modal`, `service_description`, `service_categories`, `last_payment`, `ticket_per_user`, `auto_order`, `currency_format`, `currency_code`, `tasks`, `custom_header_last`, `custom_footer_last`, `hash_method`, `notification_email`, `forgot_password`)
-VALUES (%(id)s, %(code)s, %(cid)s, %(site)s, %(name)s, %(subdomain)s, %(skype)s, %(expired)s, %(date)s, %(act)s, %(hide)s, %(child_panel)s, %(provider_id)s, %(folder)s, %(folder_content)s, %(theme_custom)s, %(theme_default)s, %(list_styles)s, %(list_scripts)s, %(ssl)s, %(theme_path)s, %(assets_updated_at)s, %(rtl)s, %(utc)s, %(db)s, %(db_archived)s, %(apikey_hash)s, %(plan)s, %(tariff)s, %(last_count)s, %(current_count)s, %(forecast_count)s, %(paypal)s, %(type)s, %(lang)s, %(language_id)s, %(currency)s, %(seo)s, %(comments)s, %(mentions)s, %(mentions_wo_hashtag)s, %(mentions_custom)s, %(mentions_hashtag)s, %(mentions_follower)s, %(mentions_likes)s, %(seo_package)s, %(writing)s, %(drip_feed)s, %(userpass)s, %(validation)s, %(start_count)s, %(getstatus)s, %(custom)s, %(custom_header)s, %(custom_footer)s, %(seo_title)s, %(seo_desc)s, %(seo_key)s, %(package)s, %(captcha)s, %(logo)s, %(favicon)s, %(public_service_list)s, %(ticket_system)s, %(registration_page)s, %(terms_checkbox)s, %(skype_field)s, %(name_fields)s, %(name_modal)s, %(service_description)s, %(service_categories)s, %(last_payment)s, %(ticket_per_user)s, %(auto_order)s, %(currency_format)s, %(currency_code)s, %(tasks)s, %(custom_header_last)s, %(custom_footer_last)s, %(hash_method)s, %(notification_email)s, %(forgot_password)s)
+VALUES (:id, :code, :cid, :site, :name, :subdomain, :skype, :expired, :date, :act, :hide, :child_panel, :provider_id, :folder, :folder_content, :theme_custom, :theme_default, :list_styles, :list_scripts, :ssl, :theme_path, :assets_updated_at, :rtl, :utc, :db, :db_archived, :apikey_hash, :plan, :tariff, :last_count, :current_count, :forecast_count, :paypal, :type, :lang, :language_id, :currency, :seo, :comments, :mentions, :mentions_wo_hashtag, :mentions_custom, :mentions_hashtag, :mentions_follower, :mentions_likes, :seo_package, :writing, :drip_feed, :userpass, :validation, :start_count, :getstatus, :custom, :custom_header, :custom_footer, :seo_title, :seo_desc, :seo_key, :package, :captcha, :logo, :favicon, :public_service_list, :ticket_system, :registration_page, :terms_checkbox, :skype_field, :name_fields, :name_modal, :service_description, :service_categories, :last_payment, :ticket_per_user, :auto_order, :currency_format, :currency_code, :tasks, :custom_header_last, :custom_footer_last, :hash_method, :notification_email, :forgot_password)
 """
 
 INSERT_ADDITIONAL_SERVICES_QUERY = """
 INSERT INTO `additional_services` (`provider_id`, `res`, `name`, `panel_id`, `apihelp`, `content`, `name_script`, `currency`, `type`, `status`, `search`, `username`, `password`, `skype`, `type_name`, `sc`, `callback`, `refill`, `cancel`, `auto_services`, `auto_order`, `processing`, `show_id`, `input_type`, `provider_authkeys_field`, `proxy`, `string_type`, `string_name`, `params`, `services_params`, `getstatus_params`, `getstatus_mass_params`, `balance_params`, `type_services`, `date`, `send_method`, `service_auto_min`, `service_auto_max`, `provider_rate`, `service_view`, `service_options`, `import`, `service_description`, `service_auto_update_rate`, `service_auto_rate`, `service_auto_status`, `subscriptions`, `hash_id`)
-VALUES (%(provider_id)s, %(res)s, %(name)s, %(panel_id)s, %(apihelp)s, %(content)s, %(name_script)s, %(currency)s, %(type)s, %(status)s, %(search)s, %(username)s, %(password)s, %(skype)s, %(type_name)s, %(sc)s, %(callback)s, %(refill)s, %(cancel)s, %(auto_services)s, %(auto_order)s, %(processing)s, %(show_id)s, %(input_type)s, %(provider_authkeys_field)s, %(proxy)s, %(string_type)s, %(string_name)s, %(params)s, %(services_params)s, %(getstatus_params)s, %(getstatus_mass_params)s, %(balance_params)s, %(type_services)s, %(date)s, %(send_method)s, %(service_auto_min)s, %(service_auto_max)s, %(provider_rate)s, %(service_view)s, %(service_options)s, %(import)s, %(service_description)s, %(service_auto_update_rate)s, %(service_auto_rate)s, %(service_auto_status)s, %(subscriptions)s, %(hash_id)s)
+VALUES (:provider_id, :res, :name, :panel_id, :apihelp, :content, :name_script, :currency, :type, :status, :search, :username, :password, :skype, :type_name, :sc, :callback, :refill, :cancel, :auto_services, :auto_order, :processing, :show_id, :input_type, :provider_authkeys_field, :proxy, :string_type, :string_name, :params, :services_params, :getstatus_params, :getstatus_mass_params, :balance_params, :type_services, :date, :send_method, :service_auto_min, :service_auto_max, :provider_rate, :service_view, :service_options, :import, :service_description, :service_auto_update_rate, :service_auto_rate, :service_auto_status, :subscriptions, :hash_id)
 """
 
 INSERT_USER_SERVICES = """
 INSERT INTO `user_services` (`id`, `pid`, `panel_id`, `aid`, `provider_id`, `provider_user_id`, `passwd_hash`, `apikey_hash`, `login_hash`, `alias`)
-VALUES (%(id)s, %(pid)s, %(panel_id)s, %(aid)s, %(provider_id)s, %(provider_user_id)s, %(passwd_hash)s, %(apikey_hash)s, %(login_hash)s, %(alias)s)
+VALUES (:id, :pid, :panel_id, :aid, :provider_id, :provider_user_id, :passwd_hash, :apikey_hash, :login_hash, :alias)
 """
 
 
@@ -30,10 +30,9 @@ VALUES (%(id)s, %(pid)s, %(panel_id)s, %(aid)s, %(provider_id)s, %(provider_user
 def create_panel(
         panel_id: int,
         panel_db: str,
-        connection: MySQLConnectionAbstract,
+        connection: Connection,
         attributes: dict[str, Any],
 ) -> Generator[dict[str, dict[str, Any]], None, None]:
-    cur = connection.cursor(dictionary=True)
     site = f'test-panel-{panel_id}.test'
     project_attributes = {
         'id': panel_id,
@@ -188,14 +187,14 @@ def create_panel(
         'service_options': '[]',
         'hash_id': hashlib.md5(str(panel_id).encode()).hexdigest()[:5],
     }
-    cur.execute(f'CREATE DATABASE IF NOT EXISTS {panel_db};')
-    cur.execute(
-        INSERT_PROJECT_QUERY,
-        params=project_attributes,
+    connection.execute(text(f'CREATE DATABASE IF NOT EXISTS {panel_db};'))
+    connection.execute(
+        text(INSERT_PROJECT_QUERY),
+        project_attributes,
     )
-    cur.execute(
-        INSERT_ADDITIONAL_SERVICES_QUERY,
-        params=provider_attributes,
+    connection.execute(
+        text(INSERT_ADDITIONAL_SERVICES_QUERY),
+        provider_attributes,
     )
     connection.commit()
     load_dump('tests/data/panel_template.sql', panel_db)
@@ -203,13 +202,13 @@ def create_panel(
         'panel': project_attributes,
         'provider': provider_attributes,
     }
-    cur.execute(f'DROP DATABASE IF EXISTS {panel_db};')
+    connection.execute(text(f'DROP DATABASE IF EXISTS {panel_db};'))
     connection.commit()
 
 
 def create_service(
         panel_db: str,
-        connection,
+        connection: Connection,
         attributes: dict[str, Any] | None = None,
 ):
     if attributes is None:
@@ -271,18 +270,17 @@ def create_service(
 
     service_attributes = service_attributes | attributes
 
-    cur = connection.cursor(dictionary=True)
     insert_query = f"""
     INSERT INTO {panel_db}.`services` (`id`, `reid`, `params`, `type`, `res`, `mode`, `refill`, `cancel`, `drip_feed`, `name`, `desc`, `price`, `overflow`, `increment`, `minprice`, `date`, `ts_updated_at`, `act`, `units`, `min`, `max`, `position`, `cid`, `validation`, `start_count`, `start_type`, `link_type`, `drip_feed_orders`, `provider_id`, `provider_service_id`, `provider_rate`, `provider_rate_converted`, `provider_min`, `provider_max`, `auto_min`, `auto_max`, `auto_rate`, `auto_status`, `auto_rate_fixed`, `auto_rate_percent`, `provider_notify`, `deleted`, `refiller`, `refiller_expiry_day`, `refiller_provider_service_id`, `refiller_type`, `fake_subscription`)
-    VALUES (%(id)s, %(reid)s, %(params)s, %(type)s, %(res)s, %(mode)s, %(refill)s, %(cancel)s, %(drip_feed)s, %(name)s, %(desc)s, %(price)s, %(overflow)s, %(increment)s, %(minprice)s, %(date)s, %(ts_updated_at)s, %(act)s, %(units)s, %(min)s, %(max)s, %(position)s, %(cid)s, %(validation)s, %(start_count)s, %(start_type)s, %(link_type)s, %(drip_feed_orders)s, %(provider_id)s, %(provider_service_id)s, %(provider_rate)s, %(provider_rate_converted)s, %(provider_min)s, %(provider_max)s, %(auto_min)s, %(auto_max)s, %(auto_rate)s, %(auto_status)s, %(auto_rate_fixed)s, %(auto_rate_percent)s, %(provider_notify)s, %(deleted)s, %(refiller)s, %(refiller_expiry_day)s, %(refiller_provider_service_id)s, %(refiller_type)s, %(fake_subscription)s)
+    VALUES (:id, :reid, :params, :type, :res, :mode, :refill, :cancel, :drip_feed, :name, :desc, :price, :overflow, :increment, :minprice, :date, :ts_updated_at, :act, :units, :min, :max, :position, :cid, :validation, :start_count, :start_type, :link_type, :drip_feed_orders, :provider_id, :provider_service_id, :provider_rate, :provider_rate_converted, :provider_min, :provider_max, :auto_min, :auto_max, :auto_rate, :auto_status, :auto_rate_fixed, :auto_rate_percent, :provider_notify, :deleted, :refiller, :refiller_expiry_day, :refiller_provider_service_id, :refiller_type, :fake_subscription)
     """
-    cur.execute(insert_query, service_attributes)
+    connection.execute(text(insert_query), service_attributes)
     connection.commit()
 
 
 def create_user(
         panel_db: str,
-        connection: MySQLConnectionAbstract,
+        connection: Connection,
         attributes: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     if attributes is None:
@@ -345,12 +343,11 @@ def create_user(
 
     user_attributes.update(attributes)
 
-    cur = connection.cursor(dictionary=True)
     insert_query = f"""
     INSERT INTO {panel_db}.`users` (`id`, `login`, `email`, `referrer_id`, `key`, `hash_method`, `password_salt`, `hash`, `hash_expiry_at`, `auth_key`, `balance`, `spent`, `date`, `lastlogin`, `lastip`, `apikey_hash`, `apikey_alert`, `is_generated_apikey`, `apikey_generate_attempt`, `ref_key`, `status`, `terms`, `timezone`, `lang`, `options`, `currency`, `services`, `subscription`, `drip_feed`, `ticket`, `custom_rates`, `new_payment_status`, `referral_status`, `orders_check_counter`, `block_before`, `confirmed`, `confirm_email`, `two_fa`, `two_fa_generated_at`, `two_fa_generate_blocked`, `resend_email_at`, `change_email_at`, `has_refill_task`, `cpf`, `orders_count`, `discount`, `apikey_updated_at`, `apikey_used_at`, `apikey_used_ip`, `new_apikey`, `apikey_hash_backup`, `malicious_reason`)
-    VALUES (%(id)s, %(login)s, %(email)s, %(referrer_id)s, %(key)s, %(hash_method)s, %(password_salt)s, %(hash)s, %(hash_expiry_at)s, %(auth_key)s, %(balance)s, %(spent)s, %(date)s, %(lastlogin)s, %(lastip)s, %(apikey_hash)s, %(apikey_alert)s, %(is_generated_apikey)s, %(apikey_generate_attempt)s, %(ref_key)s, %(status)s, %(terms)s, %(timezone)s, %(lang)s, %(options)s, %(currency)s, %(services)s, %(subscription)s, %(drip_feed)s, %(ticket)s, %(custom_rates)s, %(new_payment_status)s, %(referral_status)s, %(orders_check_counter)s, %(block_before)s, %(confirmed)s, %(confirm_email)s, %(two_fa)s, %(two_fa_generated_at)s, %(two_fa_generate_blocked)s, %(resend_email_at)s, %(change_email_at)s, %(has_refill_task)s, %(cpf)s, %(orders_count)s, %(discount)s, %(apikey_updated_at)s, %(apikey_used_at)s, %(apikey_used_ip)s, %(new_apikey)s, %(apikey_hash_backup)s, %(malicious_reason)s)
+    VALUES (:id, :login, :email, :referrer_id, :key, :hash_method, :password_salt, :hash, :hash_expiry_at, :auth_key, :balance, :spent, :date, :lastlogin, :lastip, :apikey_hash, :apikey_alert, :is_generated_apikey, :apikey_generate_attempt, :ref_key, :status, :terms, :timezone, :lang, :options, :currency, :services, :subscription, :drip_feed, :ticket, :custom_rates, :new_payment_status, :referral_status, :orders_check_counter, :block_before, :confirmed, :confirm_email, :two_fa, :two_fa_generated_at, :two_fa_generate_blocked, :resend_email_at, :change_email_at, :has_refill_task, :cpf, :orders_count, :discount, :apikey_updated_at, :apikey_used_at, :apikey_used_ip, :new_apikey, :apikey_hash_backup, :malicious_reason)
     """
-    cur.execute(insert_query, user_attributes)
+    connection.execute(text(insert_query), user_attributes)
     connection.commit()
     return user_attributes
 
@@ -359,7 +356,7 @@ def connect_panel_as_provider(
         panel_id: int,
         provider_id: int,
         user: dict[str, Any],
-        connection: MySQLConnectionAbstract,
+        connection: Connection,
 ) -> None:
     user_service_attributes = {
         'id': 1,
@@ -374,8 +371,7 @@ def connect_panel_as_provider(
         'alias': '',
     }
 
-    cur = connection.cursor(dictionary=True)
-    cur.execute(INSERT_USER_SERVICES, user_service_attributes)
+    connection.execute(text(INSERT_USER_SERVICES), user_service_attributes)
     connection.commit()
 
 
@@ -384,21 +380,20 @@ def set_panel_user_custom_rates(
         user_id: int,
         service_id: int,
         custom_rate: CustomRate,
-        connection: MySQLConnectionAbstract,
+        connection: Connection,
 ):
     query = f"""
     INSERT INTO {panel["db"]}.user_prices (`uid`, `sid`, `price`, `percent`) VALUES
-    (%(user_id)s, %(service_id)s, %(price)s, %(percent)s)
+    (:user_id, :service_id, :price, :percent)
     """
 
-    cur = connection.cursor(dictionary=True)
-    cur.execute(
-        query,
+    connection.execute(
+        text(query),
         {
             'user_id': user_id,
             'service_id': service_id,
             'price': custom_rate.price,
-            'percent': custom_rate.percent
+            'percent': custom_rate.percent,
         }
     )
     connection.commit()
