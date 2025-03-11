@@ -8,22 +8,20 @@ from pydantic import SecretBytes
 from sqlalchemy import Connection, Engine, RowMapping, text
 
 from components.db.mysql import get_db_engine
+from components.get_service_price_service import GetServicePriceService
 from components.models import (
-    CustomRate,
     DependentService,
     DependentServiceChecked,
     InternalProviderInfo,
     Panel,
     Service,
     ServiceSyncType,
+    User,
 )
 from components.monitors import site24_cron_monitor
-from components.price_calculator import count_provider_rate_rounded
-from components.user_levels_discount import get_user_level_discount, is_levels_module_active
 from config import config
 
 PRICE_LIMIT = 2147483647
-RATE_FORMAT = 4
 CRYPTO_CONFIG = CryptoConfig(
     master_key=SecretBytes(config['master_key'].encode()),
     key_size=config['key_size'],
@@ -100,16 +98,6 @@ def insert_to_service_sync_queue(connection: Connection, services: list[Dependen
     connection.execute(text(query), data)
 
 
-def get_user_discount(connection: Connection, apikey_hash: str, panel_db: str) -> decimal.Decimal | None:
-    query = f"""SELECT id, discount FROM `{panel_db}`.`users` WHERE `users`.apikey_hash = :apikey LIMIT 1;"""
-    result = connection.execute(text(query), {'apikey': apikey_hash}).mappings().one_or_none()
-
-    discount: decimal.Decimal | None = None
-    if result is not None and 'discount' in result:
-        discount = decimal.Decimal(result['discount'])
-    return discount
-
-
 def get_provider_services(
         connection: Connection,
         provider: InternalProviderInfo,
@@ -169,69 +157,43 @@ def get_provider_services(
 
 
 def validate_dependent_price(
-        panel_service: Service,
-        provider_service: Service,
-        custom_rate: CustomRate | None,
-        discount: decimal.Decimal | None,
-        user_level_discount: decimal.Decimal | None,
-        service_auto_rate_format: int,
-) -> tuple[bool, decimal.Decimal]:
+        expected_provider_rate: decimal.Decimal,
+        provider_rate: decimal.Decimal | None,
+) -> bool:
     """
     Validate the price of the dependent services.
-
-    Errors are considered as "valid" result to avoid creating sync tasks multiple times.
-
-    :param panel_service:
-    :param provider_service:
-    :param custom_rate:
-    :param discount:
-    :param user_level_discount:
-    :param service_auto_rate_format:
-    :return:
     """
-    try:
-        expected_provider_rate = count_provider_rate_rounded(
-            provider_service.price,
-            custom_rate,
-            discount,
-            user_level_discount,
-            service_auto_rate_format,
-        )
+    if expected_provider_rate == 0 or expected_provider_rate > PRICE_LIMIT:
+        return True
 
-        if expected_provider_rate == 0 or expected_provider_rate > PRICE_LIMIT:
-            return True, expected_provider_rate
-
-        return expected_provider_rate == panel_service.provider_rate, expected_provider_rate
-    except Exception as e:
-        logging.exception(e)
-        return True, decimal.Decimal(0)
+    return expected_provider_rate == provider_rate
 
 
 def select_incompatible_price_services(
+        price_service: GetServicePriceService,
         dependent_services: list[DependentService],
-        custom_rates: dict[int, CustomRate],
-        discount: decimal.Decimal | None,
-        user_level_discount: decimal.Decimal | None,
-        service_auto_rate_format: int,
 ) -> list[DependentServiceChecked]:
     incompatible_price_services = []
     for pair in dependent_services:
-        is_valid, provider_rate_counted = validate_dependent_price(
-            pair.panel_service,
-            pair.provider_service,
-            custom_rates.get(pair.provider_service.id, None),
-            discount,
-            user_level_discount,
-            service_auto_rate_format,
-        )
-        if not is_valid:
-            incompatible_price_services.append(
-                DependentServiceChecked(
-                    panel_service=pair.panel_service,
-                    provider_service=pair.provider_service,
-                    provider_rate_counted=provider_rate_counted,
-                )
+        try:
+            expected_provider_rate = price_service.get_user_service_price(
+                pair.provider_service,
             )
+            is_valid = validate_dependent_price(
+                expected_provider_rate,
+                pair.panel_service.provider_rate,
+            )
+            if not is_valid:
+                incompatible_price_services.append(
+                    DependentServiceChecked(
+                        panel_service=pair.panel_service,
+                        provider_service=pair.provider_service,
+                        provider_rate_counted=expected_provider_rate,
+                    )
+                )
+        except Exception as e:  # pragma: no cover
+            logging.exception(e)
+
     return incompatible_price_services
 
 
@@ -239,38 +201,6 @@ def get_panel_users_key(connection: Connection, panel_id: int) -> dict:
     query = "SELECT login_hash, provider_id FROM user_services where panel_id = :panel_id"
     raw_results = connection.execute(text(query), {'panel_id': panel_id}).mappings().all()
     return {raw_result['provider_id']: raw_result['login_hash'] for raw_result in raw_results}
-
-
-def get_panel_custom_rates(
-        connection: Connection,
-        apikey_encrypted: str,
-        panel_db: str,
-) -> tuple[dict[int, CustomRate], decimal.Decimal | None]:
-    result = {}
-    discount = None
-    query = f"""
-    SELECT
-    user_prices.sid as service_id,
-    user_prices.price as price,
-    user_prices.percent as percent FROM `{panel_db}`.`user_prices`
-    left join `{panel_db}`.`users` on users.id = user_prices.uid
-    where `users`.apikey_hash = :apikey and user_prices.price is not null;
-    """
-
-    try:
-        apikey = get_decrypted_key(apikey_encrypted.encode(), CRYPTO_CONFIG)
-
-        raw_results = connection.execute(text(query), {'apikey': apikey}).mappings().all()
-
-        discount = get_user_discount(connection, apikey, panel_db)
-        result = {
-            raw_result['service_id']: CustomRate(price=raw_result['price'], percent=raw_result['percent'])
-            for raw_result in raw_results
-        }
-    except Exception:
-        logging.exception(f"Provider: {panel_db}: failed to get custom rates")
-
-    return result, discount
 
 
 def insert_to_error_logs(connection: Connection, data: list) -> None:
@@ -284,7 +214,7 @@ def insert_to_error_logs(connection: Connection, data: list) -> None:
 
     try:
         connection.execute(text(sql), data)
-    except Exception as e:
+    except Exception as e:  # pragma: no cover
         logging.exception(e)
 
 
@@ -299,14 +229,14 @@ def prepare_logs_data(panel_id: int, provider_id: int, service: DependentService
     }
 
 
-def get_user_by_apikey_encoded(connection: Connection, apikey_encoded: str, provider_db: str) -> dict | None:
+def get_user_by_apikey_encoded(connection: Connection, apikey_encoded: str, provider_db: str) -> User | None:
     apikey = get_decrypted_key(apikey_encoded.encode(), CRYPTO_CONFIG)
     query = f"""
-    SELECT spent FROM `{provider_db}`.`users`
+    SELECT id, spent, discount FROM `{provider_db}`.`users`
     WHERE `users`.apikey_hash = :apikey and `users`.apikey_hash is not null and `users`.apikey_hash <> ""
     """
     result = connection.execute(text(query), {'apikey': apikey}).mappings().one_or_none()
-    return dict(result) if result else None
+    return User(id=result['id'], spent=result['spent'], discount=result['discount']) if result else None
 
 
 def check_panel_provider_services(
@@ -317,26 +247,16 @@ def check_panel_provider_services(
         insert_sync_tasks: bool,
 ) -> list:
     logs_data: list[dict[str, Any]] = []
-
-    custom_rates, discount = get_panel_custom_rates(connection, provider_key, provider.db)
-    user_level_discount = None
-
     user = get_user_by_apikey_encoded(connection, provider_key, provider.db)
     if not user:
         return logs_data
 
-    try:
-        level_module_check = is_levels_module_active(connection, provider.panel_id)
-        if level_module_check:
-            user_level_discount = get_user_level_discount(
-                connection,
-                float(user['spent']),
-                provider.db,
-            )
-
-    except Exception as e:
-        logging.exception(e)
-        user_level_discount = None
+    price_service = GetServicePriceService(
+        user=user,
+        panel_id=provider.panel_id,
+        panel_db=provider.db,
+        connection=connection,
+    )
 
     services = get_provider_services(
         connection,
@@ -345,11 +265,8 @@ def check_panel_provider_services(
     )
 
     incompatible_services: list[DependentServiceChecked] = select_incompatible_price_services(
+        price_service,
         services,
-        custom_rates,
-        discount,
-        user_level_discount,
-        RATE_FORMAT,
     )
 
     if incompatible_services:
@@ -360,6 +277,8 @@ def check_panel_provider_services(
         if insert_sync_tasks:
             insert_to_service_sync_queue(connection, incompatible_services)
             connection.commit()
+    else:
+        pass  # pragma: no cover
 
     return logs_data
 

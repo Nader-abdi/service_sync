@@ -1,4 +1,5 @@
 import hashlib
+import time
 from contextlib import contextmanager
 from datetime import datetime
 from typing import Any, Generator
@@ -6,7 +7,7 @@ from typing import Any, Generator
 from pp_python_libs import crypto
 from sqlalchemy import text, Connection
 
-from components.models import CustomRate
+from components.models import CustomRate, UserLevel, PanelDefaultModules, PanelModulesStatus
 from components.service_sync_checker.services_data_sync_checker import CRYPTO_CONFIG
 from tests.helpers.dump import load_dump
 
@@ -394,6 +395,43 @@ def set_panel_user_custom_rates(
             'service_id': service_id,
             'price': custom_rate.price,
             'percent': custom_rate.percent,
+        }
+    )
+    connection.commit()
+
+
+def create_user_levels(
+        panel: dict[str, Any],
+        levels: list[UserLevel],
+        connection: Connection,
+):
+    query = f"""
+    INSERT INTO {panel["db"]}.user_levels (`id`, `total_spent`, `discount`, `is_default`, `created_at`, `updated_at`) VALUES
+    (:id, :total_spent, :discount, :is_default, :created_at, :updated_at)
+    """
+
+    connection.execute(
+        text(query),
+        [
+            {
+                'id': level.id,
+                'total_spent': level.total_spent,
+                'discount': level.discount,
+                'is_default': 0,
+                'created_at': int(time.time()),
+                'updated_at': int(time.time()),
+            }
+            for level in levels
+        ]
+    )
+    query = "INSERT INTO panel_modules (id, panel_id, module_id, status) VALUES (:id, :panel_id, :module_id, :status);"
+    connection.execute(
+        text(query),
+        {
+            'id': 1,
+            'panel_id': panel['id'],
+            'module_id': PanelDefaultModules.USER_LEVEL_SYSTEM,
+            'status': PanelModulesStatus.ENABLED,
         }
     )
     connection.commit()

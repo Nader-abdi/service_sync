@@ -1,0 +1,57 @@
+import decimal
+
+from sqlalchemy import Connection, text
+
+from components.models import PanelDefaultModules, PanelModulesStatus, UserLevel
+
+
+class UserLevelService:
+    panel_id: int
+    panel_db: str
+
+    def __init__(
+            self,
+            panel_id: int,
+            panel_db: str,
+            connection: Connection,
+    ) -> None:
+        self.panel_id = panel_id
+        self.panel_db = panel_db
+        self.connection = connection
+
+    def is_user_level_system_enabled(self) -> bool:
+        query = """
+        SELECT count(*) as cnt FROM panel_modules
+        WHERE panel_id = :panel_id AND module_id = :module_id AND status = :status;
+        """
+
+        count = self.connection.execute(
+            text(query),
+            {
+                'panel_id': self.panel_id,
+                'module_id': PanelDefaultModules.USER_LEVEL_SYSTEM,
+                'status': PanelModulesStatus.ENABLED,
+            },
+        ).scalar_one()
+        return count > 0
+
+    def get_assigned_level_for_user(self, user_spent: decimal.Decimal) -> UserLevel:
+        user_levels_query = text(
+            f"SELECT id, total_spent, discount FROM `{self.panel_db}`.`user_levels` ORDER BY `total_spent` ASC"
+        )
+
+        user_levels = self.connection.execute(user_levels_query).mappings().all()
+
+        user_level = user_levels[0]
+
+        # level with total_spent=0 always exists
+        for level in user_levels:
+            if user_spent < level['total_spent']:
+                break
+            user_level = level
+
+        return UserLevel(
+            id=user_level['id'],
+            total_spent=user_level['total_spent'],
+            discount=user_level['discount'],
+        )

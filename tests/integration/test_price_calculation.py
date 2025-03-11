@@ -1,7 +1,11 @@
 import decimal
 
+from components.get_service_price_service import GetServicePriceService
 from components.models import CustomRate, UserPriceMode
-from components.service_sync_checker.services_data_sync_checker import get_panel_custom_rates, get_panel_users_key
+from components.service_sync_checker.services_data_sync_checker import (
+    get_panel_users_key,
+    get_user_by_apikey_encoded,
+)
 from tests.helpers.data import set_panel_user_custom_rates
 
 
@@ -21,14 +25,17 @@ def test_get_panel_custom_rates(
     )
 
     provider_key = get_panel_users_key(
-        connection, panel__panel_2['panel']['id']
-    )[panel__panel_1['provider']['provider_id']]
-    custom_rates, discount = get_panel_custom_rates(
         connection,
-        provider_key,
+        panel__panel_2['panel']['id'],
+    )[panel__panel_1['provider']['provider_id']]
+    user = get_user_by_apikey_encoded(connection, provider_key, panel__panel_1['panel']['db'])
+    price_service = GetServicePriceService(
+        user,
+        panel__panel_1['panel']['id'],
         panel__panel_1['panel']['db'],
+        connection,
     )
+    custom_rates = price_service.get_custom_rates()
 
     assert custom_rates[1].price == decimal.Decimal(10)
     assert custom_rates[1].percent == UserPriceMode.VALUE
-    assert discount == 0

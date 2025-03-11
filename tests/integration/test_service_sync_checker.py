@@ -3,9 +3,9 @@ import decimal
 
 from sqlalchemy import text
 
-from components import user_levels_discount
 from components.models import ServiceSyncType
 from components.service_sync_checker.services_data_sync_checker import main
+from components.user_level_system import UserLevelService
 
 
 @pytest.mark.parametrize('users_spent, percent', [
@@ -19,28 +19,22 @@ from components.service_sync_checker.services_data_sync_checker import main
     [10000, decimal.Decimal(15)],
 ])
 def test_get_user_level_discount(panel_user_levels_discount_data, connection, users_spent, percent):
-    assert user_levels_discount.get_user_level_discount(
-        connection,
-        users_spent,
+    user_level_service = UserLevelService(
+        panel_id=1,
         panel_db='panel__test_panel',
-    ) == percent
-
-
-@pytest.mark.parametrize('users_spent, percent', [
-    [0, None],
-    [1000, None],
-])
-def test_get_user_level_discount_no_levels(service_sync_checker_initial, connection, users_spent, percent):
-    assert user_levels_discount.get_user_level_discount(
-        connection,
-        users_spent,
-        panel_db='panel__test_panel',
-    ) == percent
+        connection=connection,
+    )
+    assert user_level_service.get_assigned_level_for_user(users_spent).discount == percent
 
 
 @pytest.mark.parametrize('panel_id, result', [[1, True], [2, False], [3, False]])
 def test_is_levels_module_active(service_sync_checker_initial, panel_id, result, connection):
-    assert user_levels_discount.is_levels_module_active(connection, panel_id, 'test_panels') == result
+    user_level_service = UserLevelService(
+        panel_id=panel_id,
+        panel_db='panel__test_panel',
+        connection=connection,
+    )
+    assert user_level_service.is_user_level_system_enabled() == result
 
 
 def test_service_sync_checker_run_do_insert(provider_with_services, connection):
