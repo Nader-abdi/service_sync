@@ -1,0 +1,53 @@
+[tool.pytest.ini_options]
+addopts = "--cov --junitxml=./pytest.xml"
+
+[tool.mypy]
+plugins = [
+    'pydantic.mypy',
+]
+ignore_missing_imports = true
+exclude = 'tests'
+install_types = true
+non_interactive = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+warn_unused_ignores = true
+warn_unreachable = true
+
+[tool.ruff]
+line-length = 127
+output-format = "full"
+exclude = [
+    "tests/",
+]
+
+[tool.ruff.lint]
+select = [
+    "E",
+    "W",
+    "F",
+    "T",
+    "I",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"config/__init__.py" = ["E402"]
+
+[tool.coverage.run]
+branch = true
+omit = [
+    "tests/*",
+    "service_sync_cli.py",
+]
+source = [
+    '.'
+]
+
+[tool.coverage.report]
+exclude_also = [
+    "if __name__ == .__main__.:",
+    "@(abc\\.)?abstractmethod",
+    "sentry_sdk.init.*",
+]
+skip_covered = true
+show_missing = true

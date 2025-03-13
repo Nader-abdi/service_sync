@@ -1,0 +1,20 @@
+version: 2
+registries:
+  github-pp:
+    type: git
+    url: https://github.com
+    username: x-access-token
+    password: ${{ secrets.REPOSITORYTOKEN }}
+updates:
+  - package-ecosystem: "pip"
+    directory: "/"
+    insecure-external-code-execution: allow
+    schedule:
+      interval: "weekly"
+    registries:
+      - github-pp
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
