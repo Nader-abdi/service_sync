@@ -2,8 +2,8 @@ from decimal import Decimal
 
 import pytest
 
-from components.get_service_price_service import GetServicePriceService
 from components.models import CustomRate, UserPriceMode
+from components.service_price_calculator import ServicePriceCalculator
 
 
 @pytest.mark.parametrize(
@@ -28,7 +28,7 @@ from components.models import CustomRate, UserPriceMode
     ),
 )
 def test_count_price(original_rate, custom_rate, user_discount, user_level_discount, expected):
-    assert GetServicePriceService.calculate_price(
+    assert ServicePriceCalculator.calculate_price(
         original_rate,
         custom_rate,
         user_discount,
@@ -59,7 +59,7 @@ def test_count_price(original_rate, custom_rate, user_discount, user_level_disco
     ),
 )
 def test_count_price_rounded(original_rate, custom_rate, user_discount, user_level_discount, expected):
-    assert GetServicePriceService.get_price_formatted(
+    assert ServicePriceCalculator.calculate_price_rounded(
         original_rate,
         custom_rate,
         user_discount,
