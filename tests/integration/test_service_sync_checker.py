@@ -37,41 +37,32 @@ def test_is_levels_module_active(service_sync_checker_initial, panel_id, result,
     assert user_level_service.is_user_level_system_enabled() == result
 
 
-def test_service_sync_checker_run_do_insert(provider_with_services, connection):
+@pytest.mark.parametrize(
+    'insert_sync_tasks', [True, False],
+)
+def test_service_sync_checker_run_do_insert(
+        insert_sync_tasks,
+        provider_with_services,
+        connection,
+):
     """
     Service 1 – valid rate, no discount, no custom rate
     Service 2 – valid rate, custom rate with fixed price
     Service 3 – valid rate, custom rate with percentage
     Service 4 – invalid rate, no discount, no custom rate
     """
-
-    main(insert_sync_tasks=True)
-
-    rows = connection.execute(text("SELECT * FROM panel_service_update ORDER BY id;")).mappings().all()
-
-    assert len(rows) == 1
-    assert rows[0]['id'] == 1
-    assert rows[0]['service_id'] == 1
-    assert rows[0]['provider_id'] == '1'
-    assert rows[0]['rate'] == decimal.Decimal('333.00')
-    assert rows[0]['type'] == ServiceSyncType.SERVICE_SYNC_CHECKER
-
-    rows = connection.execute(text("SELECT * FROM panel_service_sync_errors ORDER BY id;")).mappings().all()
-
-    assert len(rows) == 1
-    assert rows[0]['id'] == 1
-    assert rows[0]['panel_id'] == 2
-    assert rows[0]['service_id'] == 4
-    assert rows[0]['provider_rate_counted'] == decimal.Decimal('333.00')
-    assert rows[0]['provider_rate'] == decimal.Decimal('3333.00')
-
-
-def test_service_sync_checker_run_no_insert(provider_with_services, connection):
-    main(insert_sync_tasks=False)
+    main(insert_sync_tasks=insert_sync_tasks)
 
     rows = connection.execute(text("SELECT * FROM panel_service_update ORDER BY id;")).mappings().all()
-
-    assert len(rows) == 0
+    if insert_sync_tasks:
+        assert len(rows) == 1
+        assert rows[0]['id'] == 1
+        assert rows[0]['service_id'] == 1
+        assert rows[0]['provider_id'] == '1'
+        assert rows[0]['rate'] == decimal.Decimal('333.00')
+        assert rows[0]['type'] == ServiceSyncType.SERVICE_SYNC_CHECKER
+    else:
+        assert len(rows) == 0
 
     rows = connection.execute(text("SELECT * FROM panel_service_sync_errors ORDER BY id;")).mappings().all()
 
