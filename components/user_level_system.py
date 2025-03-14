@@ -36,22 +36,28 @@ class UserLevelService:
         return count > 0
 
     def get_assigned_level_for_user(self, user_spent: decimal.Decimal) -> UserLevel:
-        user_levels_query = text(
-            f"SELECT id, total_spent, discount FROM `{self.panel_db}`.`user_levels` ORDER BY `total_spent` ASC"
-        )
+        user_levels = self.get_user_levels()
+        user_level = self.determine_level_for_user(user_spent, user_levels)
+        return user_level
 
-        user_levels = self.connection.execute(user_levels_query).mappings().all()
-
+    @staticmethod
+    def determine_level_for_user(
+            user_spent: decimal.Decimal,
+            user_levels: list[UserLevel],
+    ) -> UserLevel:
         user_level = user_levels[0]
 
-        # level with total_spent=0 always exists
         for level in user_levels:
-            if user_spent < level['total_spent']:
+            if user_spent < level.total_spent:
                 break
             user_level = level
 
-        return UserLevel(
-            id=user_level['id'],
-            total_spent=user_level['total_spent'],
-            discount=user_level['discount'],
+        return user_level
+
+
+    def get_user_levels(self) -> list[UserLevel]:
+        user_levels_query = text(
+            f"SELECT id, total_spent, discount FROM `{self.panel_db}`.`user_levels` ORDER BY `total_spent` ASC"
         )
+        user_levels = [UserLevel(**row) for row in self.connection.execute(user_levels_query).mappings()]
+        return user_levels
