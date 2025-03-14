@@ -83,7 +83,7 @@ class GetServicePriceService:
             user_level_discount: int | None = None,
     ) -> Decimal:
         price = cls.calculate_price(original_price, custom_rate, user_discount, user_level_discount)
-        price = cls.formatted(price)
+        price = cls.validate_min_price(price)
         return cls.round_price(price)
 
     def get_custom_rates(self) -> dict[int, CustomRate]:
@@ -128,7 +128,11 @@ class GetServicePriceService:
         return self.user_level_discount
 
     @staticmethod
-    def formatted(price: Decimal) -> Decimal:
+    def validate_min_price(price: Decimal) -> Decimal:
+        """
+        Prevent the price from being lower than the minimum price so rounding won't cause it to be zero.
+        Zero price can only be achieved from a zero original price, thus it is allowed.
+        """
         if price != 0 and price < MIN_PRICE:
             price = MIN_PRICE
         return price
