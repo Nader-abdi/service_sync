@@ -1,46 +1,36 @@
 import logging
-from decimal import Decimal
 
+from pp_python_libs.crypto import get_decrypted_key
 from sqlalchemy import Connection, text
 
-from components.models import CustomRate, Service, User
-from components.service_price_calculator import ServicePriceCalculator
+from components.models import CustomRate, User
 from components.user_level_system import UserLevelService
+from config import CRYPTO_CONFIG
 
 
-class GetServicePriceService:
-    panel_id: int
-    panel_db: str
-    user: User
-    user_level_service: UserLevelService
-    user_level_discount: int | None = None
-    custom_rates: dict[int, CustomRate] | None = None
+class UserNotFoundError(Exception):
+    pass
 
+
+class UserDiscountService:
     def __init__(
             self,
-            user: User,
             panel_id: int,
             panel_db: str,
             connection: Connection,
+            user_apikey_encoded: str,
     ) -> None:
-        self.user = user
         self.panel_id = panel_id
         self.panel_db = panel_db
         self.connection = connection
         self.user_level_service = UserLevelService(self.panel_id, self.panel_db, self.connection)
+        self.custom_rates: dict[int, CustomRate] | None = None
+        self.user_level_discount: int | None = None
 
-    def get_user_service_price(
-            self,
-            service: Service,
-    ) -> Decimal:
-        custom_rates = self.get_custom_rates()
-        user_level_discount = self.get_user_level_discount()
-        return ServicePriceCalculator.calculate_price_rounded(
-            service.price,
-            custom_rates.get(service.id),
-            self.user.discount,
-            user_level_discount,
-        )
+        user = self.get_user_by_apikey_encoded(user_apikey_encoded)
+        if not user:
+            raise UserNotFoundError("User not found, cannot calculate discount.")
+        self.user = user
 
     def get_custom_rates(self) -> dict[int, CustomRate]:
         if self.custom_rates is not None:
@@ -58,9 +48,7 @@ class GetServicePriceService:
         try:
             raw_results = self.connection.execute(
                 text(query),
-                {
-                    'user_id': self.user.id,
-                },
+                {'user_id': self.user.id},
             ).mappings().all()
             result = {
                 raw_result['service_id']: CustomRate(price=raw_result['price'], percent=raw_result['percent'])
@@ -72,6 +60,11 @@ class GetServicePriceService:
         self.custom_rates = result
         return self.custom_rates
 
+    def get_custom_rate(self, service_id: int) -> CustomRate | None:
+        if not self.custom_rates:
+            self.custom_rates = self.get_custom_rates()
+        return self.custom_rates.get(service_id)
+
     def get_user_level_discount(self) -> int:
         if self.user_level_discount is not None:
             return self.user_level_discount
@@ -81,3 +74,22 @@ class GetServicePriceService:
         else:
             self.user_level_discount = 0
         return self.user_level_discount
+
+    def get_user_discount(self) -> int:
+        return self.user.discount
+
+    def get_user_by_apikey_encoded(self, apikey_encoded: str) -> User | None:
+        apikey = get_decrypted_key(
+            apikey_encoded.encode(),
+            CRYPTO_CONFIG,
+        )
+        query = f"""
+        SELECT id, spent, discount FROM `{self.panel_db}`.`users`
+        WHERE `users`.apikey_hash = :apikey and `users`.apikey_hash is not null and `users`.apikey_hash <> ""
+        """
+        result = self.connection.execute(text(query), {'apikey': apikey}).mappings().one_or_none()
+        return User(
+            id=result['id'],
+            spent=result['spent'],
+            discount=result['discount'],
+        ) if result else None

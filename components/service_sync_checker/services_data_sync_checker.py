@@ -3,30 +3,23 @@ import logging
 import time
 from typing import Any, Sequence
 
-from pp_python_libs.crypto import CryptoConfig, get_decrypted_key
-from pydantic import SecretBytes
 from sqlalchemy import Connection, Engine, RowMapping, text
 
 from components.db.mysql import get_db_engine
+from components.discount_service import UserDiscountService, UserNotFoundError
 from components.enums import ServiceSyncType
-from components.get_service_price_service import GetServicePriceService
 from components.models import (
     DependentService,
     DependentServiceChecked,
     InternalProviderInfo,
     Panel,
     Service,
-    User,
 )
 from components.monitors import site24_cron_monitor
+from components.service_price_calculator import ServicePriceCalculator
 from config import config
 
 PRICE_LIMIT = 2147483647
-CRYPTO_CONFIG = CryptoConfig(
-    master_key=SecretBytes(config['master_key'].encode()),
-    key_size=config['key_size'],
-    block_size=config['block_size'],
-)
 
 
 def get_internal_providers_dbs(connection: Connection) -> dict[int, InternalProviderInfo]:
@@ -170,14 +163,17 @@ def validate_dependent_price(
 
 
 def select_incompatible_price_services(
-        price_service: GetServicePriceService,
+        discount_service: UserDiscountService,
         dependent_services: list[DependentService],
 ) -> list[DependentServiceChecked]:
     incompatible_price_services = []
     for pair in dependent_services:
         try:
-            expected_provider_rate = price_service.get_user_service_price(
-                pair.provider_service,
+            expected_provider_rate = ServicePriceCalculator.calculate_price_rounded(
+                pair.provider_service.price,
+                discount_service.get_custom_rate(pair.provider_service.id),
+                discount_service.get_user_discount(),
+                discount_service.get_user_level_discount(),
             )
             is_valid = validate_dependent_price(
                 expected_provider_rate,
@@ -204,7 +200,8 @@ def get_panel_users_key(connection: Connection, panel_id: int) -> dict:
 
 
 def insert_to_error_logs(connection: Connection, data: list) -> None:
-    sql = """INSERT INTO panel_service_sync_errors
+    sql = """
+    INSERT INTO panel_service_sync_errors
     (panel_id, service_id, provider_id, provider_service_id, provider_rate,
     provider_rate_counted, created_at)
     VALUES
@@ -229,16 +226,6 @@ def prepare_logs_data(panel_id: int, provider_id: int, service: DependentService
     }
 
 
-def get_user_by_apikey_encoded(connection: Connection, apikey_encoded: str, provider_db: str) -> User | None:
-    apikey = get_decrypted_key(apikey_encoded.encode(), CRYPTO_CONFIG)
-    query = f"""
-    SELECT id, spent, discount FROM `{provider_db}`.`users`
-    WHERE `users`.apikey_hash = :apikey and `users`.apikey_hash is not null and `users`.apikey_hash <> ""
-    """
-    result = connection.execute(text(query), {'apikey': apikey}).mappings().one_or_none()
-    return User(id=result['id'], spent=result['spent'], discount=result['discount']) if result else None
-
-
 def check_panel_provider_services(
         connection: Connection,
         panel: Panel,
@@ -247,16 +234,17 @@ def check_panel_provider_services(
         insert_sync_tasks: bool,
 ) -> list:
     logs_data: list[dict[str, Any]] = []
-    user = get_user_by_apikey_encoded(connection, provider_key, provider.db)
-    if not user:
-        return logs_data
 
-    price_service = GetServicePriceService(
-        user=user,
-        panel_id=provider.panel_id,
-        panel_db=provider.db,
-        connection=connection,
-    )
+    try:
+        discount_service = UserDiscountService(
+            panel_id=provider.panel_id,
+            panel_db=provider.db,
+            connection=connection,
+            user_apikey_encoded=provider_key,
+        )
+    except UserNotFoundError as e:
+        logging.exception(e)
+        return logs_data
 
     services = get_provider_services(
         connection,
@@ -265,7 +253,7 @@ def check_panel_provider_services(
     )
 
     incompatible_services: list[DependentServiceChecked] = select_incompatible_price_services(
-        price_service,
+        discount_service,
         services,
     )
 

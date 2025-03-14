@@ -3,8 +3,10 @@ from decimal import Decimal
 
 from sqlalchemy import text
 
-from components.get_service_price_service import GetServicePriceService
-from components.models import UserLevel, User, Service
+from components.discount_service import UserDiscountService
+from components.models import UserLevel, User
+from components.service_price_calculator import ServicePriceCalculator
+from components.service_sync_checker.services_data_sync_checker import get_panel_users_key
 from tests.helpers.data import create_user_levels
 
 
@@ -57,13 +59,21 @@ def test_user_level_system(
     )
     connection.commit()
 
-    user = User(id=user['id'], spent=user_spent, discount=0)
+    provider_key = get_panel_users_key(
+        connection,
+        panel__panel_2['panel']['id'],
+    )[panel__panel_1['provider']['provider_id']]
 
-    price_service = GetServicePriceService(
-        user,
+    discount_service = UserDiscountService(
         panel__panel_1['panel']['id'],
         panel__panel_1['panel']['db'],
         connection,
+        user_apikey_encoded=provider_key,
     )
-    price = price_service.get_user_service_price(Service(id=1, price=Decimal('100.00')))
+    price = ServicePriceCalculator.calculate_price_rounded(
+        Decimal('100.00'),
+        discount_service.get_custom_rate(1),
+        discount_service.get_user_discount(),
+        discount_service.get_user_level_discount(),
+    )
     assert price == expected_provider_rate
