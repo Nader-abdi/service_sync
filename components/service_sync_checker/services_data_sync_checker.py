@@ -296,10 +296,10 @@ def check_panel_services(
         provider_id = provider['provider_id']
 
         provider_key: str | None = providers_keys.get(provider_id, None)
-        if provider_key is None:
-            continue
-
-        if provider_id not in providers:
+        if (
+                provider_key is None
+                or provider_id not in providers
+        ):
             continue
 
         provider_info = providers[provider_id]
