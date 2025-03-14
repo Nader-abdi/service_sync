@@ -7,7 +7,8 @@ from typing import Any, Generator
 from pp_python_libs import crypto
 from sqlalchemy import text, Connection
 
-from components.models import CustomRate, UserLevel, PanelDefaultModules, PanelModulesStatus
+from components.models import CustomRate, UserLevel
+from components.enums import PanelModulesStatus, PanelDefaultModules
 from components.service_sync_checker.services_data_sync_checker import CRYPTO_CONFIG
 from tests.helpers.dump import load_dump
 

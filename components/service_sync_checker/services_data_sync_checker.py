@@ -8,6 +8,7 @@ from pydantic import SecretBytes
 from sqlalchemy import Connection, Engine, RowMapping, text
 
 from components.db.mysql import get_db_engine
+from components.enums import ServiceSyncType
 from components.get_service_price_service import GetServicePriceService
 from components.models import (
     DependentService,
@@ -15,7 +16,6 @@ from components.models import (
     InternalProviderInfo,
     Panel,
     Service,
-    ServiceSyncType,
     User,
 )
 from components.monitors import site24_cron_monitor

@@ -1,7 +1,8 @@
 import decimal
 
 from components.get_service_price_service import GetServicePriceService
-from components.models import CustomRate, UserPriceMode
+from components.models import CustomRate
+from components.enums import UserPriceMode
 from components.service_sync_checker.services_data_sync_checker import (
     get_panel_users_key,
     get_user_by_apikey_encoded,

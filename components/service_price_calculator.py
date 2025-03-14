@@ -1,6 +1,8 @@
 from decimal import ROUND_HALF_UP, Decimal
 
-from components.models import MIN_PRICE, RATE_FORMAT, CustomRate, UserPriceMode
+from components.enums import UserPriceMode
+from components.models import CustomRate
+from config import MIN_PRICE, RATE_FORMAT
 
 
 class ServicePriceCalculator:

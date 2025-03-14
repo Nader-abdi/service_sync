@@ -3,7 +3,7 @@ import decimal
 
 from sqlalchemy import text
 
-from components.models import ServiceSyncType
+from components.enums import ServiceSyncType
 from components.service_sync_checker.services_data_sync_checker import main
 from components.user_level_system import UserLevelService
 

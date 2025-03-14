@@ -2,7 +2,8 @@ import decimal
 
 from sqlalchemy import Connection, text
 
-from components.models import PanelDefaultModules, PanelModulesStatus, UserLevel
+from components.enums import PanelDefaultModules, PanelModulesStatus
+from components.models import UserLevel
 
 
 class UserLevelService:
