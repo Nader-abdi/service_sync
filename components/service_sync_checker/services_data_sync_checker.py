@@ -17,6 +17,7 @@ from components.models import (
 )
 from components.monitors import site24_cron_monitor
 from components.service_price_calculator import ServicePriceCalculator
+from components.user_service import get_user_by_apikey_encoded
 from config import config
 
 PRICE_LIMIT = 2147483647
@@ -236,11 +237,14 @@ def check_panel_provider_services(
     logs_data: list[dict[str, Any]] = []
 
     try:
+        user = get_user_by_apikey_encoded(provider_key, provider.db, connection)
+        if not user:
+            raise UserNotFoundError("User not found, cannot calculate discount.")
         discount_service = UserDiscountService(
             panel_id=provider.panel_id,
             panel_db=provider.db,
+            user=user,
             connection=connection,
-            user_apikey_encoded=provider_key,
         )
     except UserNotFoundError as e:
         logging.exception(e)

@@ -4,6 +4,7 @@ from components.discount_service import UserDiscountService
 from components.models import CustomRate
 from components.enums import UserPriceMode
 from components.service_sync_checker.services_data_sync_checker import get_panel_users_key
+from components.user_service import get_user_by_apikey_encoded
 from tests.helpers.data import set_panel_user_custom_rates
 
 
@@ -26,11 +27,16 @@ def test_get_panel_custom_rates(
         connection,
         panel__panel_2['panel']['id'],
     )[panel__panel_1['provider']['provider_id']]
+    user = get_user_by_apikey_encoded(
+        provider_key,
+        panel__panel_1['panel']['db'],
+        connection,
+    )
     price_service = UserDiscountService(
         panel__panel_1['panel']['id'],
         panel__panel_1['panel']['db'],
+        user,
         connection,
-        user_apikey_encoded=provider_key,
     )
     custom_rates = price_service.get_custom_rates()
 

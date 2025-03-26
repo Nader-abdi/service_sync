@@ -4,9 +4,10 @@ from decimal import Decimal
 from sqlalchemy import text
 
 from components.discount_service import UserDiscountService
-from components.models import UserLevel, User
+from components.models import UserLevel
 from components.service_price_calculator import ServicePriceCalculator
 from components.service_sync_checker.services_data_sync_checker import get_panel_users_key
+from components.user_service import get_user_by_apikey_encoded
 from tests.helpers.data import create_user_levels
 
 
@@ -63,12 +64,16 @@ def test_user_level_system(
         connection,
         panel__panel_2['panel']['id'],
     )[panel__panel_1['provider']['provider_id']]
-
+    user = get_user_by_apikey_encoded(
+        provider_key,
+        panel__panel_1['panel']['db'],
+        connection,
+    )
     discount_service = UserDiscountService(
         panel__panel_1['panel']['id'],
         panel__panel_1['panel']['db'],
+        user,
         connection,
-        user_apikey_encoded=provider_key,
     )
     price = ServicePriceCalculator.calculate_price_rounded(
         Decimal('100.00'),
