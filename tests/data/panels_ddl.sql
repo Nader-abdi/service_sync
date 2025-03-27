@@ -1,7 +1,7 @@
 CREATE TABLE `additional_services` (
   `provider_id` int(11) NOT NULL COMMENT 'Provider id',
   `id` int(11) DEFAULT NULL COMMENT 'DEPRECATED, not use',
-  `name` varchar(300) NOT NULL,
+  `name` varchar(300) COLLATE utf8mb4_general_ci NOT NULL,
   `panel_id` int(11) DEFAULT NULL,
   `custom_panel_id` int(11) DEFAULT NULL COMMENT 'Field for backup',
   `domain` varchar(300) DEFAULT NULL,
@@ -146,7 +146,7 @@ CREATE TABLE `project` (
   `provider_id` int NOT NULL COMMENT 'Id of the panel as provider',
   `folder` varchar(6) CHARACTER SET utf8mb3 NOT NULL,
   `folder_content` text CHARACTER SET utf8mb3 NOT NULL,
-  `theme` int NOT NULL,
+  `panel_theme_id` int(11) NOT NULL DEFAULT 1 COMMENT 'Panel Theme ID',
   `theme_custom` varchar(300) CHARACTER SET utf8mb3 NOT NULL,
   `theme_default` varchar(300) CHARACTER SET utf8mb3 NOT NULL,
   `list_styles` text CHARACTER SET utf8mb3 COMMENT 'Current theme style files',
@@ -157,6 +157,7 @@ CREATE TABLE `project` (
   `rtl` tinyint(1) NOT NULL DEFAULT '0' COMMENT 'Flag for languages that write right to left(e.g. Arabic)',
   `utc` int NOT NULL,
   `db` varchar(300) CHARACTER SET utf8mb3 NOT NULL COMMENT 'A database associated with the panel',
+  `db_archived` varchar(300) CHARACTER SET utf8 NOT NULL COMMENT 'Db name in archive',
   `db_name_old` varchar(300) CHARACTER SET utf8mb3 DEFAULT NULL COMMENT 'Old name of database',
   `apikey_hash` char(64) CHARACTER SET utf8mb3 DEFAULT NULL,
   `apikey_v2_hash` char(64) CHARACTER SET utf8mb3 DEFAULT NULL,
@@ -226,6 +227,7 @@ CREATE TABLE `project` (
   `js_error_tracking` tinyint(1) NOT NULL DEFAULT '0' COMMENT '0 - disabled, 1 - enabled',
   `no_referral` tinyint(1) NOT NULL DEFAULT '0' COMMENT '0 - disabled, 1 - enabled',
   `admin_api_v2` tinyint(1) NOT NULL DEFAULT '0',
+  `amazon_ses` tinyint(1) NOT NULL DEFAULT '0' COMMENT 'Amazon ses flag',
   `paypal_fraud_settings` text CHARACTER SET utf8mb3 COMMENT 'Panel PayPal payments fraud system settings ',
   `whois_lookup` text CHARACTER SET utf8mb3 COMMENT 'Json domain data',
   `nameservers` text CHARACTER SET utf8mb3 COMMENT 'Json domain nameservers data',
@@ -268,8 +270,8 @@ CREATE TABLE `project` (
   `suspend_reason` varchar(3000) CHARACTER SET utf8mb3 DEFAULT NULL,
   `hash_id` varchar(32) CHARACTER SET utf8mb3 DEFAULT NULL,
   `allow_notification_edit` tinyint(1) NOT NULL DEFAULT '0' COMMENT 'allow edit some notification settings',
-  `db_archived` tinyint(1) NOT NULL DEFAULT '0'
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+  `utm` varchar(500) DEFAULT NULL COMMENT 'utm marks'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;
 
 
 CREATE TABLE `sender_orders` (
@@ -417,3 +419,49 @@ CREATE TABLE `panel_modules` (
 ALTER TABLE `panel_modules`
   ADD PRIMARY KEY (`id`),
   ADD KEY `idx_modules_panel_id` (`panel_id`) USING BTREE;
+
+
+CREATE TABLE `panel_service_update` (
+  `id` int(10) UNSIGNED NOT NULL,
+  `provider_id` varchar(1000) NOT NULL DEFAULT '',
+  `service_id` int(10) UNSIGNED NOT NULL,
+  `user_id` int(11) DEFAULT NULL COMMENT 'User ID',
+  `rate` decimal(21,4) UNSIGNED DEFAULT NULL,
+  `min` int(10) UNSIGNED DEFAULT NULL,
+  `max` int(10) UNSIGNED DEFAULT NULL,
+  `increment` int(11) DEFAULT NULL COMMENT 'Service increment value',
+  `type` tinyint(2) NOT NULL DEFAULT '0' COMMENT '1 - edit service, 2- edit discount, 3 - edit custom rate, 4- change level, 5- edit level service discount',
+  `act` tinyint(3) UNSIGNED NOT NULL DEFAULT '0' COMMENT '0-disabled, 1-enabled ',
+  `status` tinyint(1) NOT NULL DEFAULT '0' COMMENT '0-pending, 1-completed, 3-in progress',
+  `run_count` int(11) NOT NULL DEFAULT '0',
+  `created_at` int(10) UNSIGNED NOT NULL,
+  `updated_at` int(10) UNSIGNED DEFAULT NULL,
+  `processing_time` int(11) DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;
+
+ALTER TABLE `panel_service_update`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `status` (`status`),
+  ADD KEY `provider_id` (`provider_id`(768)),
+  ADD KEY `status_2` (`status`,`updated_at`);
+
+ALTER TABLE `panel_service_update`
+  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT;
+
+CREATE TABLE `panel_service_sync_errors` (
+  `id` bigint(20) NOT NULL,
+  `panel_id` int(11) NOT NULL,
+  `provider_id` int(11) NOT NULL,
+  `service_id` int(11) NOT NULL,
+  `provider_service_id` int(11) NOT NULL,
+  `provider_rate` decimal(21,7) NOT NULL,
+  `provider_rate_counted` decimal(21,4) NOT NULL,
+  `created_at` int(11) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;
+
+ALTER TABLE `panel_service_sync_errors`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idxpanel_service_id` (`panel_id`,`service_id`);
+
+ALTER TABLE `panel_service_sync_errors`
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT;

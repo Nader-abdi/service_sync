@@ -38,6 +38,8 @@ branch = true
 omit = [
     "tests/*",
     "service_sync_cli.py",
+    "components/system.py",
+    "components/logs.py",
 ]
 source = [
     '.'
