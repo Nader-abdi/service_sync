@@ -10,6 +10,7 @@ sentry-sdk = "*"
 typer = "*"
 httpx = "*"
 sqlalchemy = "*"
+cachetools = "*"
 
 [dev-packages]
 mypy = "*"

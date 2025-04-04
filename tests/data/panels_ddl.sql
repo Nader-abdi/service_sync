@@ -104,6 +104,23 @@ ALTER TABLE `additional_services`
   ADD KEY `res` (`res`),
   ADD KEY `domain` (`domain`);
 
+CREATE TABLE `exchange_rates` (
+  `id` int(11) NOT NULL,
+  `source` varchar(255) NOT NULL,
+  `source_currency` char(3) NOT NULL,
+  `currency` char(3) NOT NULL,
+  `rate` decimal(20,5) NOT NULL,
+  `created_at` int(11) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;
+
+ALTER TABLE `exchange_rates`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `created_at` (`created_at`),
+  ADD KEY `currency` (`currency`);
+
+ALTER TABLE `exchange_rates`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+COMMIT;
 
 CREATE TABLE `user_services` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
