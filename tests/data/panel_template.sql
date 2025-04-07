@@ -189,6 +189,30 @@ CREATE TABLE `services_updates` (
   `created_at` int(11) DEFAULT NULL COMMENT 'created timestamp'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE `sync_log` (
+  `id` int(11) NOT NULL,
+  `service_id` int(11) NOT NULL,
+  `sync_id` int(11) DEFAULT NULL COMMENT 'link to panels.panel_service_sync_log',
+  `old_min` int(11) DEFAULT NULL,
+  `old_max` int(11) DEFAULT NULL,
+  `old_increment` int(11) DEFAULT NULL COMMENT 'Old service increment value',
+  `old_rate` decimal(21,4) DEFAULT NULL,
+  `old_status` int(11) DEFAULT NULL,
+  `provider_currency` char(3) NOT NULL,
+  `provider_min` int(11) DEFAULT NULL,
+  `provider_max` int(11) DEFAULT NULL,
+  `provider_increment` int(11) DEFAULT NULL COMMENT 'Provider service increment value',
+  `provider_rate` decimal(21,7) DEFAULT NULL,
+  `provider_status` int(11) DEFAULT NULL,
+  `provider_type` int(11) NOT NULL COMMENT '0 - external 1 - perfect',
+  `provider_rate_converted` decimal(21,4) DEFAULT NULL,
+  `new_rate` decimal(21,4) DEFAULT NULL,
+  `old_cancel` int(11) DEFAULT NULL,
+  `old_refill_days` int(11) DEFAULT NULL,
+  `reason` tinyint(4) DEFAULT NULL COMMENT '1 - from modal\n2 - save service\n3 - cron auto sync',
+  `created_at` int(11) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `tasks` (
   `id` int(11) NOT NULL,
   `user_id` int(11) NOT NULL,
@@ -399,6 +423,12 @@ ALTER TABLE `services`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 ALTER TABLE `services_updates`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+ALTER TABLE `sync_log`
+  ADD PRIMARY KEY (`id`);
+
+ALTER TABLE `sync_log`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 ALTER TABLE `tasks`

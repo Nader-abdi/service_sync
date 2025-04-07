@@ -27,6 +27,13 @@ def services_data_sync_checker(
     services_data_sync_checker.run(insert_sync_tasks)
 
 
+@app.command()
+def sync_services() -> None:
+    from components.workers.service_sync import main
+
+    main()
+
+
 @app.callback()
 def callback(
         loglevel: Annotated[

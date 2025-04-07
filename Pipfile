@@ -11,6 +11,8 @@ typer = "*"
 httpx = "*"
 sqlalchemy = "*"
 cachetools = "*"
+psycopg = "*"
+confluent-kafka = "*"
 
 [dev-packages]
 mypy = "*"

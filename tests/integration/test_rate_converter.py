@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from cachetools import TTLCache
 
-from components.exchange.converter import RateConverter
+from components.services.converter import RateConverter
 from tests.helpers.dump import load_dump
 
 

@@ -5,7 +5,7 @@ from sqlalchemy import text
 
 from components.enums import ServiceSyncType
 from components.service_sync_checker.services_data_sync_checker import main
-from components.user_level_system import UserLevelService
+from components.repositories.user_level_system import UserLevelRepository
 
 
 @pytest.mark.parametrize('users_spent, percent', [
@@ -19,7 +19,7 @@ from components.user_level_system import UserLevelService
     [10000, decimal.Decimal(15)],
 ])
 def test_get_user_level_discount(panel_user_levels_discount_data, connection, users_spent, percent):
-    user_level_service = UserLevelService(
+    user_level_service = UserLevelRepository(
         panel_id=1,
         panel_db='panel__test_panel',
         connection=connection,
@@ -29,7 +29,7 @@ def test_get_user_level_discount(panel_user_levels_discount_data, connection, us
 
 @pytest.mark.parametrize('panel_id, result', [[1, True], [2, False], [3, False]])
 def test_is_levels_module_active(service_sync_checker_initial, panel_id, result, connection):
-    user_level_service = UserLevelService(
+    user_level_service = UserLevelRepository(
         panel_id=panel_id,
         panel_db='panel__test_panel',
         connection=connection,

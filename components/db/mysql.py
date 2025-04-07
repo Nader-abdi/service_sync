@@ -7,6 +7,8 @@ def get_db_engine(
     host: str,
     port: int,
     database: str | None = None,
+    pool_size: int = 0,
+    debug_logs: bool = False,
 ) -> Engine:
     return create_engine(
         URL.create(
@@ -18,4 +20,6 @@ def get_db_engine(
             database=database,
         ),
         pool_pre_ping=True,
+        pool_size=pool_size,
+        echo=debug_logs,
     )

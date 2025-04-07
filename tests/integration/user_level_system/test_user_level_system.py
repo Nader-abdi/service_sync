@@ -3,11 +3,11 @@ from decimal import Decimal
 
 from sqlalchemy import text
 
-from components.discount_service import UserDiscountService
-from components.models import UserLevel
-from components.service_price_calculator import ServicePriceCalculator
+from components.repositories.discounts import UserDiscountRepository
+from components.models.panel import UserLevel
+from components.services.service_price_calculator import ServicePriceCalculator
 from components.service_sync_checker.services_data_sync_checker import get_panel_users_key
-from components.user_service import get_user_by_apikey_encoded
+from components.repositories.users import UsersRepository
 from tests.helpers.data import create_user_levels
 
 
@@ -17,7 +17,7 @@ def panel_1_user_levels_discount_data(
         connection,
 ):
     create_user_levels(
-        panel=panel__panel_1['panel'],
+        panel=panel__panel_1,
         levels=[
             UserLevel(id=1, total_spent=0, discount=0),
             UserLevel(id=2, total_spent=100, discount=10),
@@ -45,6 +45,7 @@ def test_user_level_system(
         expected_provider_rate,
 
         panel__panel_1,
+        panel__panel_1_provider,
         panel__panel_2,
         panel_1_as_provider_to_panel_2,
         panel_1_user_levels_discount_data,
@@ -52,7 +53,7 @@ def test_user_level_system(
 ):
     user = panel_1_as_provider_to_panel_2
     connection.execute(
-        text(f"UPDATE {panel__panel_1['panel']['db']}.users SET spent = :spent WHERE id = :id"),
+        text(f"UPDATE {panel__panel_1.db}.users SET spent = :spent WHERE id = :id"),
         {
             'spent': user_spent,
             'id': user['id'],
@@ -62,16 +63,15 @@ def test_user_level_system(
 
     provider_key = get_panel_users_key(
         connection,
-        panel__panel_2['panel']['id'],
-    )[panel__panel_1['provider']['provider_id']]
-    user = get_user_by_apikey_encoded(
+        panel__panel_2.id,
+    )[panel__panel_1_provider.provider_id]
+    user = UsersRepository(connection).get_user_by_apikey_encoded(
         provider_key,
-        panel__panel_1['panel']['db'],
-        connection,
+        panel__panel_1.db,
     )
-    discount_service = UserDiscountService(
-        panel__panel_1['panel']['id'],
-        panel__panel_1['panel']['db'],
+    discount_service = UserDiscountRepository(
+        panel__panel_1.id,
+        panel__panel_1.db,
         user,
         connection,
     )

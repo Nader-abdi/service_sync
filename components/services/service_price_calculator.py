@@ -1,7 +1,6 @@
 from decimal import ROUND_HALF_UP, Decimal
 
-from components.enums import UserPriceMode
-from components.models import CustomRate
+from components.models.panel.user_price import CustomRate, UserPriceMode
 from config import MIN_PRICE, RATE_FORMAT
 
 
@@ -9,6 +8,23 @@ class ServicePriceCalculator:
     """
     The class is responsible for calculating the price for the user based on the original rate and discounts.
     """
+
+    @classmethod
+    def calculate_auto_price(
+            cls,
+            provider_rate: Decimal,
+            auto_rate_fixed: Decimal | None,
+            auto_rate_percent: int | None,
+    ) -> Decimal:
+        """
+        Calculate price for resold service based on provider rate and extra charges.
+        """
+        if not isinstance(provider_rate, Decimal) or auto_rate_fixed is None or auto_rate_percent is None:
+            raise ValueError('Invalid price data')
+
+        price = ((provider_rate / 100) * auto_rate_percent) + provider_rate + auto_rate_fixed
+        return cls.round_price(price)
+
 
     @classmethod
     def calculate_price(

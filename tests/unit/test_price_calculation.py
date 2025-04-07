@@ -2,9 +2,8 @@ from decimal import Decimal
 
 import pytest
 
-from components.models import CustomRate
-from components.enums import UserPriceMode
-from components.service_price_calculator import ServicePriceCalculator
+from components.models.panel.user_price import CustomRate, UserPriceMode
+from components.services.service_price_calculator import ServicePriceCalculator
 
 
 @pytest.mark.parametrize(

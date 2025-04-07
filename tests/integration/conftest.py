@@ -7,16 +7,24 @@ from decimal import Decimal
 from sqlalchemy import text
 
 from components.db.mysql import get_db_engine
+from components.db.postgresql import get_postgresql_db_engine
 from config import config
-from tests.helpers.data import create_panel, create_service, create_user, connect_panel_as_provider
-from tests.helpers.dump import load_dump
+from tests.helpers.data import (
+    create_and_destroy_panel,
+    create_service,
+    create_user,
+    connect_panel_as_provider,
+    create_internal_provider,
+)
+from tests.helpers.dump import load_dump, load_dump_postgresql
 
 config['db'][0]['database'] = 'test_panels'
 config['db_activity'][0]['database'] = 'test_panels'
+config['db_postgres'][0]['database'] = 'test_panels'
 config['master_key'] = 'e5c1f2f2661f0ef442dbbcb893de1d75'
 
 
-@pytest.fixture
+@pytest.fixture(scope='session')
 def engine_base():
     engine = get_db_engine(
         username=config['db'][0]['user'],
@@ -29,21 +37,47 @@ def engine_base():
     engine.dispose()
 
 
+@pytest.fixture(scope='session')
+def engine_base_postgres():
+    db_config = config['db_postgres'][0]
+    engine = get_postgresql_db_engine(
+        username=db_config['user'],
+        password=db_config['password'],
+        host=db_config['host'],
+        port=db_config['port'],
+        database=None,
+    )
+    yield engine
+    engine.dispose()
+
+
 @pytest.fixture
 def db_test(engine_base):
     with engine_base.connect() as con:
-        con.execute(text(f'CREATE DATABASE {config["db"][0]["database"]};'))
-        con.execute(text(f'CREATE DATABASE panel__test_panel;'))
-        con.execute(text(f'CREATE DATABASE panel__panel_1;'))
-        con.execute(text(f'CREATE DATABASE panel__panel_2;'))
-        con.commit()
-        yield
-        con.execute(text(f'DROP DATABASE IF EXISTS {config["db"][0]["database"]}'))
-        con.execute(text(f'DROP DATABASE IF EXISTS panel__test_panel'))
-        con.execute(text(f'DROP DATABASE IF EXISTS panel__panel_1;'))
-        con.execute(text(f'DROP DATABASE IF EXISTS panel__panel_2;'))
-        con.close()
+        try:
+            con.execute(text(f'CREATE DATABASE {config["db"][0]["database"]};'))
+            con.execute(text(f'CREATE DATABASE panel__test_panel;'))
+            con.execute(text(f'CREATE DATABASE panel__panel_1;'))
+            con.execute(text(f'CREATE DATABASE panel__panel_2;'))
+            con.commit()
+            yield
+        finally:
+            con.execute(text(f'DROP DATABASE IF EXISTS {config["db"][0]["database"]}'))
+            con.execute(text(f'DROP DATABASE IF EXISTS panel__test_panel'))
+            con.execute(text(f'DROP DATABASE IF EXISTS panel__panel_1;'))
+            con.execute(text(f'DROP DATABASE IF EXISTS panel__panel_2;'))
+            con.close()
 
+
+@pytest.fixture
+def db_test_postgresql(engine_base_postgres):
+    with engine_base_postgres.connect() as con:
+        try:
+            con.execution_options(isolation_level='AUTOCOMMIT')
+            con.execute(text(f'CREATE DATABASE {config["db_postgres"][0]["database"]};'))
+            yield
+        finally:
+            con.execute(text(f'DROP DATABASE IF EXISTS {config["db_postgres"][0]["database"]}'))
 
 @pytest.fixture()
 def panel_user_levels_discount_data(service_sync_checker_initial):
@@ -56,19 +90,13 @@ def db_ddl(db_test):
 
 
 @pytest.fixture
-def panel__test_panel(db_ddl, connection):
-    with create_panel(
-            panel_id=1,
-            panel_db='panel__test_panel',
-            connection=connection,
-            attributes={},
-    ) as panel:
-        yield panel
+def db_ddl_postgresql(db_test_postgresql, engine_base_postgres):
+    load_dump_postgresql('tests/data/panels_ddl_postgresql.sql', 'test_panels')
 
 
 @pytest.fixture
 def panel__panel_1(db_ddl, connection):
-    with create_panel(
+    with create_and_destroy_panel(
             panel_id=1,
             panel_db='panel__panel_1',
             connection=connection,
@@ -78,13 +106,19 @@ def panel__panel_1(db_ddl, connection):
 
 
 @pytest.fixture
+def panel__panel_1_provider(panel__panel_1, connection):
+    provider = create_internal_provider(panel__panel_1, connection)
+    return provider
+
+
+@pytest.fixture
 def panel_2_as_user_of_panel_1(
         panel__panel_1,
         panel__panel_2,
         connection
 ) -> dict[str, Any]:
     user = create_user(
-        panel_db='panel__panel_1',
+        panel_db=panel__panel_1.db,
         connection=connection,
         attributes={
             'id': 1,
@@ -100,7 +134,30 @@ def panel_2_as_user_of_panel_1(
 
 
 @pytest.fixture
+def panel_1_as_user_of_panel_2(
+        panel__panel_1,
+        panel__panel_2,
+        connection
+) -> dict[str, Any]:
+    user = create_user(
+        panel_db='panel__panel_2',
+        connection=connection,
+        attributes={
+            'id': 1,
+            'login': 'panel1.test.user',
+            'email': 'panel1@example.com',
+            'apikey_hash': '0b81a14bfe7396f87cb25d4c8deda7102579b3726a4d7ba58f97c34a93b17bd9',
+            'spent': 100,
+            'balance': 100,
+            'currency': 'USD',
+        }
+    )
+    return user
+
+
+@pytest.fixture
 def panel_1_as_provider_to_panel_2(
+        panel__panel_1_provider,
         panel_2_as_user_of_panel_1,
         connection,
 ) -> dict[str, Any]:
@@ -109,8 +166,18 @@ def panel_1_as_provider_to_panel_2(
 
 
 @pytest.fixture
+def panel_2_as_provider_to_panel_1(
+        panel__panel_2_provider,
+        panel_1_as_user_of_panel_2,
+        connection,
+) -> dict[str, Any]:
+    connect_panel_as_provider(1, 2, panel_1_as_user_of_panel_2, connection)
+    return panel_1_as_user_of_panel_2
+
+
+@pytest.fixture
 def panel__panel_2(db_ddl, connection):
-    with create_panel(
+    with create_and_destroy_panel(
             panel_id=2,
             panel_db='panel__panel_2',
             connection=connection,
@@ -120,9 +187,15 @@ def panel__panel_2(db_ddl, connection):
 
 
 @pytest.fixture
-def panel_1_services(panel__panel_1, connection):
+def panel__panel_2_provider(panel__panel_2, connection):
+    provider = create_internal_provider(panel__panel_2, connection)
+    return provider
+
+
+@pytest.fixture
+def panel_1_services(panel__panel_1, panel__panel_1_provider, connection):
     create_service(
-        panel_db='panel__panel_1',
+        panel_db=panel__panel_1.db,
         connection=connection,
         attributes={
             'id': 1,
@@ -133,7 +206,7 @@ def panel_1_services(panel__panel_1, connection):
         }
     )
     create_service(
-        panel_db='panel__panel_1',
+        panel_db=panel__panel_1.db,
         connection=connection,
         attributes={
             'id': 2,
@@ -144,7 +217,7 @@ def panel_1_services(panel__panel_1, connection):
         }
     )
     create_service(
-        panel_db='panel__panel_1',
+        panel_db=panel__panel_1.db,
         connection=connection,
         attributes={
             'id': 3,
@@ -161,7 +234,7 @@ def panel_2_services(
         panel_1_as_provider_to_panel_2,
         connection):
     create_service(
-        panel_db='panel__panel_2',
+        panel_db=panel__panel_2.db,
         connection=connection,
         attributes={
             'id': 1,
@@ -211,6 +284,9 @@ def panel_1_user_prices(
         panel_1_as_provider_to_panel_2,
         connection,
 ):
+    """
+    User #1 gets 90.0 fixed rate for service #2 and 95% rate for service #3
+    """
     load_dump('tests/data/panel1/panel__panel1_test_user_prices.sql', 'panel__panel_1')
 
 
@@ -242,6 +318,23 @@ def connection():
         host=config['db'][0]['host'],
         port=config['db'][0]['port'],
         database=config['db'][0]['database'],
+        debug_logs=True,
+    )
+    with engine.connect() as con:
+        yield con
+    engine.dispose()
+
+
+@pytest.fixture
+def connection_postgresql(db_ddl_postgresql):
+    db_config = config['db_postgres'][0]
+    engine = get_postgresql_db_engine(
+        username=db_config['user'],
+        password=db_config['password'],
+        host=db_config['host'],
+        port=db_config['port'],
+        database=config['db'][0]['database'],
+        debug_logs=True,
     )
     with engine.connect() as con:
         yield con

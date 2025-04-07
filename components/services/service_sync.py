@@ -1,0 +1,298 @@
+import logging
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import Connection
+
+from components.models.panel import Category, Service, User
+from components.models.panel.service import ServiceCancelType, ServiceProviderNotify, ServiceRefillType
+from components.models.panel.sync_log import SyncLogReason
+from components.models.panels import AdditionalServices, Panel
+from components.repositories.discounts import UserDiscountRepository
+from components.repositories.panels import PanelsRepository
+from components.repositories.service_relations import PanelServicesRelationsRepository
+from components.repositories.services import ServicesRepository
+from components.repositories.sync_logs import SyncLogRepository
+from components.repositories.users import UsersRepository
+from components.services.converter import RateConverter
+from components.services.service_price_calculator import ServicePriceCalculator
+
+
+class ServiceSync:
+    connection: Connection
+
+    def __init__(
+        self,
+        tree_repo: PanelServicesRelationsRepository,
+        panels_repo: PanelsRepository,
+        services_repo: ServicesRepository,
+        users_repo: UsersRepository,
+        sync_log_repo: SyncLogRepository,
+        converter: RateConverter,
+    ) -> None:
+        self.tree_repo = tree_repo
+        self.panels_repo = panels_repo
+        self.services_repo = services_repo
+        self.users_repo = users_repo
+        self.sync_log_repo = sync_log_repo
+        self.converter = converter
+
+
+    @staticmethod
+    def get_provider_rate(
+            user_discount_repo: UserDiscountRepository,
+            provider_service: Service,
+    ) -> Decimal:
+        return ServicePriceCalculator.calculate_price_rounded(
+            provider_service.price,
+            user_discount_repo.get_custom_rate(provider_service.id),
+            user_discount_repo.get_user_discount(),
+            user_discount_repo.get_user_level_discount(),
+        )
+
+    @staticmethod
+    def get_provider_service_status(
+            service: Service,
+            category: Category | None = None,
+    ) -> bool:
+        if (category is not None and category.act == 0) or service.deleted:
+            status = False
+        else:
+            status = bool(service.act)
+        return status
+
+    @classmethod
+    def is_update_required(
+        cls,
+        service: Service,
+        provider: AdditionalServices,
+        provider_category: Category | None,
+        provider_service: Service,
+        provider_rate: Decimal,
+        provider_rate_converted: Decimal | None,
+    ) -> bool:
+        """
+        Check if service attributes are different from provider service.
+        """
+        notify = ServiceProviderNotify.OFF if provider_service.act else ServiceProviderNotify.ON
+        min_ = provider_service.min if service.auto_min else service.min
+        max_ = provider_service.max if service.auto_max else service.max
+        increment = provider_service.increment if service.auto_increment else service.increment
+        if service.auto_rate and provider.service_auto_rate:
+            rate = ServicePriceCalculator.calculate_auto_price(
+                provider_rate,
+                service.auto_rate_fixed,
+                service.auto_rate_percent,
+            )
+        else:
+            rate = service.price
+
+        if provider.service_auto_status == 1 and service.auto_status == 1:
+            status = int(cls.get_provider_service_status(provider_service, provider_category))
+        else:
+            status = service.act
+
+        if (
+            service.provider_min == provider_service.min
+            and service.provider_max == provider_service.max
+            and service.provider_increment == provider_service.increment
+            and service.provider_rate == provider_rate
+            and service.provider_notify == notify
+            and service.provider_rate_converted == provider_rate_converted
+            and service.min == min_
+            and service.max == max_
+            and service.increment == increment
+            and service.price == rate
+            and service.act == status
+            and (service.cancel == provider_service.cancel or service.cancel == ServiceCancelType.OFF)
+        ):
+            return False
+        return True
+
+    def prepare_update_fields(
+            self,
+            panel_service: Service,
+            provider_service: Service,
+            provider_category: Category | None,
+            provider: AdditionalServices,
+            provider_rate: Decimal,
+            provider_rate_converted: Decimal,
+            currency_converted: bool = False,
+    ) -> dict[str, Any]:
+        """
+        Prepare update fields for service based on enabled sync options.
+        """
+
+        provider_service_status = self.get_provider_service_status(provider_service, provider_category)
+        if provider_service_status:
+            notify = ServiceProviderNotify.OFF
+        else:
+            notify = ServiceProviderNotify.ON
+
+        update_fields = {
+            "provider_rate": provider_rate,
+            "provider_min": provider_service.min,
+            "provider_max": provider_service.max,
+            "provider_increment": provider_service.increment,
+            "provider_notify": notify,
+            "provider_rate_converted": provider_rate_converted if currency_converted else None,
+            "increment": provider_service.increment,
+            "refill_days": provider_service.refill_days,
+            "cancel": provider_service.cancel,
+            "act": provider_service_status,
+        }
+
+        if panel_service.auto_min == 1:
+            update_fields["min"] = provider_service.min
+        if panel_service.auto_max == 1:
+            update_fields["max"] = provider_service.max
+        if panel_service.auto_increment == 1:
+            update_fields["increment"] = provider_service.increment
+        if (
+            provider_service.refill_type == ServiceRefillType.OFF
+            and panel_service.refill_type == ServiceRefillType.BY_PROVIDER
+        ):
+            update_fields["refill_type"] = ServiceRefillType.OFF
+
+        if provider_service.cancel == ServiceCancelType.OFF:
+            update_fields["cancel"] = provider_service.cancel
+        if provider.service_auto_status == 1 and panel_service.auto_status == 1:
+            update_fields["act"] = provider_service.act
+        if provider.service_auto_rate == 1 and panel_service.auto_rate:
+            price = ServicePriceCalculator.calculate_auto_price(
+                provider_rate_converted,
+                panel_service.auto_rate_fixed,
+                panel_service.auto_rate_percent,
+            )
+            update_fields["price"] = price
+
+        return update_fields
+
+    def update_dependent_service(
+            self,
+            user: User,
+            panel: Panel,
+            panel_service: Service,
+            provider_panel: Panel,
+            provider: AdditionalServices,
+            provider_category: Category | None,
+            provider_service: Service,
+    ) -> bool:
+        user_discount_repo = self.users_repo.get_user_discount_repo(panel.id, panel.db, user)
+        provider_rate = self.get_provider_rate(user_discount_repo, provider_service)
+        if provider_panel.currency_code == panel.currency_code:
+            provider_rate_converted = provider_rate
+            currency_converted = False
+        else:
+            provider_rate_converted = self.converter.get_and_convert(
+                provider_panel.currency_code,
+                panel.currency_code,
+                provider_rate,
+            )
+            currency_converted = True
+
+        update_required = self.is_update_required(
+            panel_service,
+            provider,
+            provider_category,
+            provider_service,
+            provider_rate,
+            provider_rate_converted if currency_converted else None,
+        )
+        if not update_required:
+            return False
+
+        update_fields = self.prepare_update_fields(
+            panel_service,
+            provider_service,
+            provider_category,
+            provider,
+            provider_rate,
+            provider_rate_converted,
+            currency_converted,
+        )
+        self.services_repo.update_service(panel.db, panel_service.id, update_fields)
+        panel_service_after_update = self.services_repo.get_service(panel.db, panel_service.id)
+
+        self.sync_log_repo.log_service_update(
+            panel,
+            provider,
+            provider_service,
+            panel_service,
+            panel_service_after_update,
+            SyncLogReason.CRON_SYNC_SERVICES,
+        )
+        return True
+
+    def update_services_in_tree(
+            self,
+            root_panel_id: int,
+            root_service_id: int,
+    ) -> None:
+        """
+        Propagate root service state to all dependent services in the tree.
+        """
+        logging.info(f'Updating services in tree for panel {root_panel_id}, service {root_service_id}')
+
+        self.panels_repo.clear_cache()
+
+        tree = self.tree_repo.get_service_tree(root_panel_id, root_service_id)
+        logging.info(f'Tree:\n{tree}')
+
+        for node in tree:
+            if node is tree.root:
+                # skip first node
+                continue
+
+            panel = self.panels_repo.get_panel(node.relation.panel_id)
+            panel_service = self.services_repo.get_service(panel.db, node.relation.service_id)
+
+            if (
+                node.relation.parent_panel_id is None
+                or node.relation.parent_provider_id is None
+                or node.relation.parent_service_id is None
+            ):
+                raise ValueError("Child node must have parent_panel_id, parent_provider_id and parent_service_id.")
+
+            provider_panel = self.panels_repo.get_panel(node.relation.parent_panel_id)
+            provider = self.panels_repo.get_provider(node.relation.parent_provider_id)
+            provider_service = self.services_repo.get_service(provider_panel.db, node.relation.parent_service_id)
+
+            if (
+                    panel_service.provider_id != provider.provider_id
+                    or panel_service.provider_service_id != str(provider_service.id)
+            ):
+                logging.error('Provider or service ID mismatch, skipping node and its children: %s', node)
+                node.children = []
+                continue
+
+            if provider_service.cid is not None:
+                provider_category = self.services_repo.get_category(provider_panel.db, provider_service.cid)
+            else:
+                provider_category = None
+
+            provider_key = self.panels_repo.get_panel_users_key(panel.id)[provider.provider_id]
+            user = self.users_repo.get_user_by_apikey_encoded(provider_key, provider_panel.db)
+
+            if user is None:
+                node.children = []
+                logging.info('User not found, skipping node and its children')
+                continue
+
+            is_updated = self.update_dependent_service(
+                user,
+                panel,
+                panel_service,
+                provider_panel,
+                provider,
+                provider_category,
+                provider_service,
+            )
+
+            if not is_updated:
+                # cut tree to skip branches with no updates
+                node.children = []
+                logging.info('No updates required for service %s in panel %s', panel_service.id, panel.site)
+                continue
+            else:
+                logging.info('Updated service %s in panel %s', panel_service.id, panel.site)

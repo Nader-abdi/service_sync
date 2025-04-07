@@ -1,5 +1,5 @@
 from decimal import Decimal
-from components.exchange.converter import RateConverter
+from components.services.converter import RateConverter
 
 def test_convert():
     rates = {
