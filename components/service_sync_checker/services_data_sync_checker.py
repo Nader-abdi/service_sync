@@ -170,11 +170,15 @@ def select_incompatible_price_services(
     incompatible_price_services = []
     for pair in dependent_services:
         try:
+            custom_rate = discount_service.get_custom_rate(pair.provider_service.id)
+            user_discount = discount_service.get_user_discount()
+            user_level_discount = discount_service.get_user_level_discount()
+
             expected_provider_rate = ServicePriceCalculator.calculate_price_rounded(
                 pair.provider_service.price,
-                discount_service.get_custom_rate(pair.provider_service.id),
-                discount_service.get_user_discount(),
-                discount_service.get_user_level_discount(),
+                custom_rate,
+                user_discount,
+                user_level_discount,
             )
             is_valid = validate_dependent_price(
                 expected_provider_rate,
@@ -186,6 +190,9 @@ def select_incompatible_price_services(
                         panel_service=pair.panel_service,
                         provider_service=pair.provider_service,
                         provider_rate_counted=expected_provider_rate,
+                        custom_rate=custom_rate,
+                        user_discount=user_discount,
+                        user_level_discount=user_level_discount,
                     )
                 )
         except Exception as e:  # pragma: no cover
@@ -204,10 +211,10 @@ def insert_to_error_logs(connection: Connection, data: list) -> None:
     sql = """
     INSERT INTO panel_service_sync_errors
     (panel_id, service_id, provider_id, provider_service_id, provider_rate,
-    provider_rate_counted, created_at)
+    provider_rate_counted, custom_rate_price, custom_rate_percent, discount, user_level_discount, created_at)
     VALUES
     (:panel_id, :service_id, :provider_id, :provider_service_id, :provider_rate,
-    :provider_rate_counted, unix_timestamp())
+    :provider_rate_counted, :custom_rate_price, :custom_rate_percent, :discount, :user_level_discount, unix_timestamp())
     """
 
     try:
@@ -224,6 +231,10 @@ def prepare_logs_data(panel_id: int, provider_id: int, service: DependentService
         'provider_service_id': service.provider_service.id,
         'provider_rate': service.panel_service.provider_rate,
         'provider_rate_counted': service.provider_rate_counted,
+        'custom_rate_price': service.custom_rate.price,
+        'custom_rate_percent': service.custom_rate.percent.value,
+        'user_discount': service.user_discount if service.user_discount else 0,
+        'user_level_discount': service.user_level_discount
     }
 
 
