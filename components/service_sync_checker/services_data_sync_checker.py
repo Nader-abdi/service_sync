@@ -246,8 +246,12 @@ def check_panel_provider_services(
             user=user,
             connection=connection,
         )
-    except UserNotFoundError as e:
-        logging.exception(e)
+    except UserNotFoundError:
+        logging.warning(
+            "Panel's %s key is not found among users of provider %s, skipping.",
+            panel.site,
+            provider.db,
+        )
         return logs_data
 
     services = get_provider_services(
