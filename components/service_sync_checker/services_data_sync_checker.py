@@ -236,10 +236,7 @@ def prepare_logs_data(panel_id: int, provider_id: int, service: DependentService
         'provider_service_id': service.provider_service.id,
         'provider_rate': service.panel_service.provider_rate,
         'provider_rate_counted': service.provider_rate_counted,
-        'custom_rate_price': service.custom_rate.price,
-        'custom_rate_percent': service.custom_rate.percent.value,
-        'user_discount': service.user_discount if service.user_discount else 0,
-        'user_level_discount': service.user_level_discount
+        'additional_data': service.additional_data,
     }
 
 
