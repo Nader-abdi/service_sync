@@ -1,4 +1,5 @@
 import decimal
+import json
 import logging
 import time
 from typing import Any, Sequence
@@ -190,9 +191,13 @@ def select_incompatible_price_services(
                         panel_service=pair.panel_service,
                         provider_service=pair.provider_service,
                         provider_rate_counted=expected_provider_rate,
-                        custom_rate=custom_rate,
-                        user_discount=user_discount,
-                        user_level_discount=user_level_discount,
+                        additional_data=json.dumps({
+                            'custom_rate_price': custom_rate.price,
+                            'custom_rate_percent': custom_rate.percent.value,
+                            'user_discount': user_discount,
+                            'user_level_discount': user_level_discount,
+                            'provider_service_price': pair.provider_service.price,
+                        }),
                     )
                 )
         except Exception as e:  # pragma: no cover
@@ -211,10 +216,10 @@ def insert_to_error_logs(connection: Connection, data: list) -> None:
     sql = """
     INSERT INTO panel_service_sync_errors
     (panel_id, service_id, provider_id, provider_service_id, provider_rate,
-    provider_rate_counted, custom_rate_price, custom_rate_percent, discount, user_level_discount, created_at)
+    provider_rate_counted, additional_data, created_at)
     VALUES
     (:panel_id, :service_id, :provider_id, :provider_service_id, :provider_rate,
-    :provider_rate_counted, :custom_rate_price, :custom_rate_percent, :discount, :user_level_discount, unix_timestamp())
+    :provider_rate_counted, :additional_data, unix_timestamp())
     """
 
     try:

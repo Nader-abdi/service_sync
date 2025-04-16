@@ -40,9 +40,7 @@ class DependentService(BaseModel):
 
 class DependentServiceChecked(DependentService):
     provider_rate_counted: decimal.Decimal
-    custom_rate: CustomRate
-    user_discount: int
-    user_level_discount: int
+    additional_data: str
 
 
 class UserLevel(BaseModel):
