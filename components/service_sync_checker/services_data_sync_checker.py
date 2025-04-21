@@ -3,7 +3,8 @@ import logging
 import time
 from typing import Any, Sequence
 
-from pydantic_core import to_json
+import pydantic_core
+from confluent_kafka import Producer
 from sqlalchemy import Connection, Engine, RowMapping, text
 
 from components.db.mysql import get_db_engine
@@ -191,9 +192,9 @@ def select_incompatible_price_services(
                         panel_service=pair.panel_service,
                         provider_service=pair.provider_service,
                         provider_rate_counted=expected_provider_rate,
-                        additional_data=to_json({
+                        additional_data=pydantic_core.to_json({
                             'custom_rate_price': custom_rate.price if custom_rate else None,
-                            'custom_rate_percent': custom_rate.percent.value if custom_rate else None,
+                            'custom_rate_percent': custom_rate.percent if custom_rate else None,
                             'user_discount': user_discount,
                             'user_level_discount': user_level_discount,
                             'provider_service_price': pair.provider_service.price,
@@ -212,20 +213,13 @@ def get_panel_users_key(connection: Connection, panel_id: int) -> dict:
     return {raw_result['provider_id']: raw_result['login_hash'] for raw_result in raw_results}
 
 
-def insert_to_error_logs(connection: Connection, data: list) -> None:
-    sql = """
-    INSERT INTO panel_service_sync_errors
-    (panel_id, service_id, provider_id, provider_service_id, provider_rate,
-    provider_rate_counted, additional_data, created_at)
-    VALUES
-    (:panel_id, :service_id, :provider_id, :provider_service_id, :provider_rate,
-    :provider_rate_counted, :additional_data, unix_timestamp())
-    """
-
-    try:
-        connection.execute(text(sql), data)
-    except Exception as e:  # pragma: no cover
-        logging.exception(e)
+def insert_to_error_logs(kafka_producer: Producer, data: list) -> None:
+    for record in data:
+        kafka_producer.produce(
+            'panel_service_sync_errors',
+            value=pydantic_core.to_json(record),
+        )
+    kafka_producer.flush()
 
 
 def prepare_logs_data(panel_id: int, provider_id: int, service: DependentServiceChecked) -> dict[str, Any]:
@@ -237,6 +231,7 @@ def prepare_logs_data(panel_id: int, provider_id: int, service: DependentService
         'provider_rate': service.panel_service.provider_rate,
         'provider_rate_counted': service.provider_rate_counted,
         'additional_data': service.additional_data,
+        'created_at': int(time.time()),
     }
 
 
@@ -289,6 +284,7 @@ def check_panel_provider_services(
 
 def check_panel_services(
         connection: Connection,
+        kafka_producer: Producer,
         panel: Panel,
         providers: dict[int, InternalProviderInfo],
         insert_sync_tasks: bool,
@@ -321,11 +317,13 @@ def check_panel_services(
 
     if logs_data:
         logging.info(panel.site)
-        insert_to_error_logs(connection, logs_data)
-        connection.commit()
+        insert_to_error_logs(kafka_producer, logs_data)
 
 
-def main(insert_sync_tasks: bool) -> None:
+def main(
+        insert_sync_tasks: bool,
+        kafka_producer: Producer,
+) -> None:
     db_config = config['db'][0]
     engine: Engine = get_db_engine(
         host=db_config['host'],
@@ -340,14 +338,21 @@ def main(insert_sync_tasks: bool) -> None:
         for panel in active_panels:
             check_panel_services(
                 connection,
+                kafka_producer,
                 panel,
                 providers,
                 insert_sync_tasks,
             )
+    kafka_producer.flush()
 
 
 @site24_cron_monitor(config.get('service_sync_v2', {}).get('service_sync_checker_monitor', ''))
 def run(insert_sync_tasks: bool = False) -> None:
     start_time = time.time()
-    main(insert_sync_tasks)
+    kafka_producer = Producer(
+        {
+            'bootstrap.servers': ','.join(config['kafka']['bootstrap_servers']),
+        }
+    )
+    main(insert_sync_tasks, kafka_producer)
     logging.info(f'Script executed for {time.time() - start_time} seconds.')

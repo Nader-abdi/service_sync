@@ -17,6 +17,11 @@
       "database": "panels"
     }
   ],
+  "kafka": {
+    "bootstrap_servers": [
+      "localhost:9092"
+    ]
+  },
   "service_sync_v2": {
     "sentry_key": ""
   },
