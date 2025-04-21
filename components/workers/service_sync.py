@@ -58,8 +58,6 @@ def process_panel_service_update_event(
                 event.panel_id,
                 event.service_id,
             )
-            if int(time.time()) % 2 == 0:
-                raise sqlalchemy.exc.OperationalError(statement='test error', params={}, orig=ValueError())
             connection.commit()
         except Exception as e:
             connection.rollback()
