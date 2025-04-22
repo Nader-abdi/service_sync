@@ -456,7 +456,8 @@ CREATE TABLE `panel_service_sync_errors` (
   `provider_service_id` int(11) NOT NULL,
   `provider_rate` decimal(21,7) NOT NULL,
   `provider_rate_counted` decimal(21,4) NOT NULL,
-  `created_at` int(11) NOT NULL
+  `created_at` int(11) NOT NULL,
+  `additional_data` JSON DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 ROW_FORMAT=DYNAMIC;
 
 ALTER TABLE `panel_service_sync_errors`
