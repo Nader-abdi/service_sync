@@ -192,8 +192,8 @@ def select_incompatible_price_services(
                         provider_service=pair.provider_service,
                         provider_rate_counted=expected_provider_rate,
                         additional_data=to_json({
-                            'custom_rate_price': custom_rate.price,
-                            'custom_rate_percent': custom_rate.percent.value,
+                            'custom_rate_price': custom_rate.price if custom_rate else None,
+                            'custom_rate_percent': custom_rate.percent.value if custom_rate else None,
                             'user_discount': user_discount,
                             'user_level_discount': user_level_discount,
                             'provider_service_price': pair.provider_service.price,
