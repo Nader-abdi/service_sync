@@ -1,6 +1,5 @@
 import logging
 import threading
-import time
 from contextlib import closing
 
 import sqlalchemy.exc
