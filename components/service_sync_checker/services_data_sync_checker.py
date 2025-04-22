@@ -1,15 +1,14 @@
 import decimal
-import json
 import logging
 import time
 from typing import Any, Sequence
 
+from pydantic_core import to_json
 from sqlalchemy import Connection, Engine, RowMapping, text
 
 from components.db.mysql import get_db_engine
 from components.discount_service import UserDiscountService, UserNotFoundError
 from components.enums import ServiceSyncType
-from pydantic_core import to_json
 from components.models import (
     DependentService,
     DependentServiceChecked,
