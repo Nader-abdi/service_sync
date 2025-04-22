@@ -9,6 +9,7 @@ from sqlalchemy import Connection, Engine, RowMapping, text
 from components.db.mysql import get_db_engine
 from components.discount_service import UserDiscountService, UserNotFoundError
 from components.enums import ServiceSyncType
+from pydantic_core import to_json
 from components.models import (
     DependentService,
     DependentServiceChecked,
@@ -191,7 +192,7 @@ def select_incompatible_price_services(
                         panel_service=pair.panel_service,
                         provider_service=pair.provider_service,
                         provider_rate_counted=expected_provider_rate,
-                        additional_data=json.dumps({
+                        additional_data=to_json({
                             'custom_rate_price': custom_rate.price,
                             'custom_rate_percent': custom_rate.percent.value,
                             'user_discount': user_discount,
