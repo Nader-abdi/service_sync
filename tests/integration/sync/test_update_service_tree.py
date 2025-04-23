@@ -136,3 +136,22 @@ def test_update_services_in_tree(
     ).mappings().all()
     assert len(logs_panel_2) == 1
     assert logs_panel_2[0]['service_id'] == service_panel_2_fixed_rate.id
+
+
+def test_get_service_tree_with_no_children(
+        panel__panel_1,
+        panel__panel_2,
+        service_panel_1_resells_service_panel_2_no_changes,
+        category_panel_1,
+        category_panel_2,
+        connection_postgresql,
+        connection,
+        converter,
+):
+    tree_repo = PanelServicesRelationsRepository(connection_postgresql)
+
+    tree = tree_repo.get_service_tree(
+        panel__panel_1.id, service_panel_1_resells_service_panel_2_no_changes.id
+    )
+    assert len(tree.nodes) == 1
+    assert len(tree.root.children) == 0

@@ -45,11 +45,22 @@ class ServiceTree:
         self._build_from_relations(relations)
         self._depth_tree_traversal_stack: list[ServiceNode] = []
 
+    @staticmethod
+    def _validate_relations(relations: list[PanelServicesRelationDepth]) -> None:
+        min_depth = min(relation.depth for relation in relations)
+        if sum(1 for relation in relations if relation.depth == min_depth) > 1:
+            raise ValueError("Multiple root nodes found.")
+
+        for i, relation in enumerate(relations[1:], start=1):
+            if relation.depth < relations[i - 1].depth:
+                raise ValueError("Relations must be ordered by depth ascending.")
+
     def _build_from_relations(self, relations: list[PanelServicesRelationDepth]) -> None:
         """
-        Build a tree structure from the given rows.
+        Build a tree structure from the given rows. Rows must be ordered by depth ascending.
         :param relations: List of PanelServicesRelation objects.
         """
+        self._validate_relations(relations)
 
         self.root = ServiceNode(relations[0])
         self.nodes = {
