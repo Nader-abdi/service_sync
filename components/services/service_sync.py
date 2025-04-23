@@ -215,14 +215,17 @@ class ServiceSync:
         self.services_repo.update_service(panel.db, panel_service.id, update_fields)
         panel_service_after_update = self.services_repo.get_service(panel.db, panel_service.id)
 
-        self.sync_log_repo.log_service_update(
-            panel,
-            provider,
-            provider_service,
-            panel_service,
-            panel_service_after_update,
-            SyncLogReason.CRON_SYNC_SERVICES,
-        )
+        try:
+            self.sync_log_repo.log_service_update(
+                panel,
+                provider,
+                provider_service,
+                panel_service,
+                panel_service_after_update,
+                SyncLogReason.CRON_SYNC_SERVICES,
+            )
+        except Exception as e:
+            logging.exception(e)
         return True
 
     def update_services_in_tree(

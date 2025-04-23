@@ -153,5 +153,10 @@ def test_get_service_tree_with_no_children(
     tree = tree_repo.get_service_tree(
         panel__panel_1.id, service_panel_1_resells_service_panel_2_no_changes.id
     )
+    iterations = 0
+    for _ in tree:
+        iterations +=1
+
+    assert iterations == 1
     assert len(tree.nodes) == 1
     assert len(tree.root.children) == 0

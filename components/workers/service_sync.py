@@ -52,15 +52,11 @@ def process_panel_service_update_event(
             sync_logs_repo,
             converter,
         )
-        try:
+        with connection.begin():
             sync_service.update_services_in_tree(
                 event.panel_id,
                 event.service_id,
             )
-            connection.commit()
-        except Exception as e:
-            connection.rollback()
-            raise e
 
 
 def worker(
