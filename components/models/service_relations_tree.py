@@ -1,4 +1,4 @@
-from typing import Iterator, Self
+from typing import Self
 
 from components.models.panels import PanelServicesRelationDepth
 
@@ -33,6 +33,9 @@ class ServiceNode:
             self.children.remove(child_node)
             child_node.parent = None
 
+    def __hash__(self) -> int:
+        return hash(self.relation)
+
 
 class ServiceTree:
     nodes: dict[tuple[int, int], ServiceNode]  # key: (panel_id, service_id), easy access to all nodes
@@ -40,6 +43,7 @@ class ServiceTree:
 
     def __init__(self, relations: list[PanelServicesRelationDepth]):
         self._build_from_relations(relations)
+        self._depth_tree_traversal_stack: list[ServiceNode] = []
 
     def _build_from_relations(self, relations: list[PanelServicesRelationDepth]) -> None:
         """
@@ -61,22 +65,25 @@ class ServiceTree:
 
             self.nodes[(relation.panel_id, relation.service_id)] = node
 
-    def _depth_first_traversal(self, node: ServiceNode) -> Iterator[ServiceNode]:
-        """
-        Perform a depth-first traversal of the tree.
-        :param node: The starting node for the traversal.
-        :return: Iterator over ServiceNode objects.
-        """
-        yield node
-        for child in node.children:
-            yield from self._depth_first_traversal(child)
-
-    def __iter__(self) -> Iterator[ServiceNode]:
+    def __iter__(self) -> Self:
         """
         Iterate through the tree in a depth-first manner.
         :return: Iterator over ServiceNode objects.
         """
-        yield from self._depth_first_traversal(self.root)
+        self._depth_tree_traversal_stack = [self.root]
+        return self
+
+    def __next__(self) -> ServiceNode:
+        """
+        Perform the next step in the depth-first traversal.
+        :return: The next ServiceNode in the traversal.
+        """
+        if not self._depth_tree_traversal_stack:
+            raise StopIteration
+        current_node = self._depth_tree_traversal_stack.pop()
+        self._depth_tree_traversal_stack.extend(reversed(current_node.children))
+        return current_node
+
 
     def __repr__(self) -> str:
         lines = []

@@ -1,7 +1,7 @@
 import decimal
 from enum import IntEnum
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 class InternalProviderInfo(BaseModel):
@@ -44,6 +44,8 @@ class PanelServicesRelation(BaseModel):
 
 class PanelServicesRelationDepth(PanelServicesRelation):
     depth: int
+
+    model_config = ConfigDict(frozen=True)
 
 
 class ExchangeRate(BaseModel):

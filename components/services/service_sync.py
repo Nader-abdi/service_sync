@@ -8,6 +8,7 @@ from components.models.panel import Category, Service, User
 from components.models.panel.service import ServiceCancelType, ServiceProviderNotify, ServiceRefillType
 from components.models.panel.sync_log import SyncLogReason
 from components.models.panels import AdditionalServices, Panel
+from components.models.service_relations_tree import ServiceNode
 from components.repositories.discounts import UserDiscountRepository
 from components.repositories.panels import PanelsRepository
 from components.repositories.service_relations import PanelServicesRelationsRepository
@@ -236,12 +237,19 @@ class ServiceSync:
 
         self.panels_repo.clear_cache()
 
+        skipped_nodes: set[ServiceNode] = set()
+
         tree = self.tree_repo.get_service_tree(root_panel_id, root_service_id)
         logging.info(f'Tree:\n{tree}')
-
         for node in tree:
             if node is tree.root:
                 # skip first node
+                continue
+
+            if node.parent and node.parent in skipped_nodes:
+                skipped_nodes.add(node)
+
+            if node in skipped_nodes:
                 continue
 
             panel = self.panels_repo.get_panel(node.relation.panel_id)
@@ -263,7 +271,7 @@ class ServiceSync:
                     or panel_service.provider_service_id != str(provider_service.id)
             ):
                 logging.error('Provider or service ID mismatch, skipping node and its children: %s', node)
-                node.children = []
+                skipped_nodes.add(node)
                 continue
 
             if provider_service.cid is not None:
@@ -275,7 +283,7 @@ class ServiceSync:
             user = self.users_repo.get_user_by_apikey_encoded(provider_key, provider_panel.db)
 
             if user is None:
-                node.children = []
+                skipped_nodes.add(node)
                 logging.info('User not found, skipping node and its children')
                 continue
 
@@ -291,7 +299,7 @@ class ServiceSync:
 
             if not is_updated:
                 # cut tree to skip branches with no updates
-                node.children = []
+                skipped_nodes.add(node)
                 logging.info('No updates required for service %s in panel %s', panel_service.id, panel.site)
                 continue
             else:
