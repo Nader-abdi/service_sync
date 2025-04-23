@@ -12,3 +12,4 @@ class DependentService(BaseModel):
 
 class DependentServiceChecked(DependentService):
     provider_rate_counted: decimal.Decimal
+    additional_data: str
