@@ -88,6 +88,7 @@ def worker(
 
             if message.error():
                 logging.error(message.error())
+                GLOBAL_STOP_EVENT.wait(1)
                 continue
 
             try:
@@ -138,7 +139,7 @@ def main() -> None:
 
     logging.info('Starting %s workers', WORKERS)
     threads = []
-    for i in range(WORKERS):
+    for _ in range(WORKERS):
         thread = threading.Thread(
             target=worker,
             kwargs={
