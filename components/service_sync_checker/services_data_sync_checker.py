@@ -3,6 +3,7 @@ import logging
 import time
 from typing import Any, Sequence
 
+from pydantic_core import to_json
 from sqlalchemy import Connection, Engine, RowMapping, text
 
 from components.db.mysql import get_db_engine
@@ -170,11 +171,15 @@ def select_incompatible_price_services(
     incompatible_price_services = []
     for pair in dependent_services:
         try:
+            custom_rate = discount_service.get_custom_rate(pair.provider_service.id)
+            user_discount = discount_service.get_user_discount()
+            user_level_discount = discount_service.get_user_level_discount()
+
             expected_provider_rate = ServicePriceCalculator.calculate_price_rounded(
                 pair.provider_service.price,
-                discount_service.get_custom_rate(pair.provider_service.id),
-                discount_service.get_user_discount(),
-                discount_service.get_user_level_discount(),
+                custom_rate,
+                user_discount,
+                user_level_discount,
             )
             is_valid = validate_dependent_price(
                 expected_provider_rate,
@@ -186,6 +191,13 @@ def select_incompatible_price_services(
                         panel_service=pair.panel_service,
                         provider_service=pair.provider_service,
                         provider_rate_counted=expected_provider_rate,
+                        additional_data=to_json({
+                            'custom_rate_price': custom_rate.price if custom_rate else None,
+                            'custom_rate_percent': custom_rate.percent.value if custom_rate else None,
+                            'user_discount': user_discount,
+                            'user_level_discount': user_level_discount,
+                            'provider_service_price': pair.provider_service.price,
+                        }),
                     )
                 )
         except Exception as e:  # pragma: no cover
@@ -204,10 +216,10 @@ def insert_to_error_logs(connection: Connection, data: list) -> None:
     sql = """
     INSERT INTO panel_service_sync_errors
     (panel_id, service_id, provider_id, provider_service_id, provider_rate,
-    provider_rate_counted, created_at)
+    provider_rate_counted, additional_data, created_at)
     VALUES
     (:panel_id, :service_id, :provider_id, :provider_service_id, :provider_rate,
-    :provider_rate_counted, unix_timestamp())
+    :provider_rate_counted, :additional_data, unix_timestamp())
     """
 
     try:
@@ -224,6 +236,7 @@ def prepare_logs_data(panel_id: int, provider_id: int, service: DependentService
         'provider_service_id': service.provider_service.id,
         'provider_rate': service.panel_service.provider_rate,
         'provider_rate_counted': service.provider_rate_counted,
+        'additional_data': service.additional_data,
     }
 
 
