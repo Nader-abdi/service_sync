@@ -70,7 +70,8 @@ class ServiceSync:
         provider_category: Category | None,
         provider_service: Service,
         provider_rate: Decimal,
-        provider_rate_converted: Decimal | None,
+        provider_rate_converted: Decimal,
+        currency_converted: bool,
     ) -> bool:
         """
         Check if service attributes are different from provider service.
@@ -81,7 +82,7 @@ class ServiceSync:
         increment = provider_service.increment if service.auto_increment else service.increment
         if service.auto_rate and provider.service_auto_rate:
             rate = ServicePriceCalculator.calculate_auto_price(
-                provider_rate,
+                provider_rate_converted,
                 service.auto_rate_fixed,
                 service.auto_rate_percent,
             )
@@ -99,7 +100,7 @@ class ServiceSync:
             and service.provider_increment == provider_service.increment
             and service.provider_rate == provider_rate
             and service.provider_notify == notify
-            and service.provider_rate_converted == provider_rate_converted
+            and service.provider_rate_converted == (provider_rate_converted if currency_converted else None)
             and service.min == min_
             and service.max == max_
             and service.increment == increment
@@ -198,7 +199,8 @@ class ServiceSync:
             provider_category,
             provider_service,
             provider_rate,
-            provider_rate_converted if currency_converted else None,
+            provider_rate_converted,
+            currency_converted,
         )
         if not update_required:
             return False
