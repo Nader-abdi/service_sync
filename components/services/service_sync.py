@@ -83,8 +83,8 @@ class ServiceSync:
         if service.auto_rate and provider.service_auto_rate:
             rate = ServicePriceCalculator.calculate_auto_price(
                 provider_rate_converted,
-                service.auto_rate_fixed,
-                service.auto_rate_percent,
+                service.auto_rate_fixed or Decimal(0),
+                service.auto_rate_percent or 0,
             )
         else:
             rate = service.price
@@ -163,8 +163,8 @@ class ServiceSync:
         if provider.service_auto_rate == 1 and panel_service.auto_rate:
             price = ServicePriceCalculator.calculate_auto_price(
                 provider_rate_converted,
-                panel_service.auto_rate_fixed,
-                panel_service.auto_rate_percent,
+                panel_service.auto_rate_fixed or Decimal(0),
+                panel_service.auto_rate_percent or 0,
             )
             update_fields["price"] = price
 

@@ -13,13 +13,13 @@ class ServicePriceCalculator:
     def calculate_auto_price(
             cls,
             provider_rate: Decimal,
-            auto_rate_fixed: Decimal | None,
-            auto_rate_percent: int | None,
+            auto_rate_fixed: Decimal,
+            auto_rate_percent: int,
     ) -> Decimal:
         """
         Calculate price for resold service based on provider rate and extra charges.
         """
-        if not isinstance(provider_rate, Decimal) or auto_rate_fixed is None or auto_rate_percent is None:
+        if not isinstance(provider_rate, Decimal):
             raise ValueError('Invalid price data')
 
         price = ((provider_rate / 100) * auto_rate_percent) + provider_rate + auto_rate_fixed
