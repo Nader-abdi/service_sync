@@ -112,7 +112,7 @@ def worker(
                 consumer.commit()
 
 
-def main() -> None:
+def run_services_sync_workers() -> None:
     install_signals()
 
     mysql_engine = get_db_engine(
@@ -151,3 +151,33 @@ def main() -> None:
         thread.join()
 
     logging.info('All done threads finished.')
+
+
+def run_sync_one_service(panel_id: int, service_id: int) -> None:
+    mysql_engine = get_db_engine(
+        host=config['db'][0]['host'],
+        port=config['db'][0]['port'],
+        username=config['db'][0]['user'],
+        password=config['db'][0]['password'],
+        database=config['db'][0]['database'],
+        pool_size=1,
+    )
+    postgresql_engine = get_postgresql_db_engine(
+        host=config['db_postgres'][0]['host'],
+        port=config['db_postgres'][0]['port'],
+        username=config['db_postgres'][0]['user'],
+        password=config['db_postgres'][0]['password'],
+        database=config['db_postgres'][0]['database'],
+        pool_size=1,
+    )
+    rates_cache: Cache = TTLCache(maxsize=1, ttl=60)
+    event = PanelServiceUpdateEvent(
+        panel_id=panel_id,
+        service_id=service_id,
+    )
+    process_panel_service_update_event(
+        event,
+        mysql_engine=mysql_engine,
+        postgresql_engine=postgresql_engine,
+        rates_cache=rates_cache,
+    )
