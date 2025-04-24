@@ -15,6 +15,7 @@ class ServicePriceCalculator:
             provider_rate: Decimal,
             auto_rate_fixed: Decimal,
             auto_rate_percent: int,
+            auto_rate_format: int,
     ) -> Decimal:
         """
         Calculate price for resold service based on provider rate and extra charges.
@@ -23,7 +24,7 @@ class ServicePriceCalculator:
             raise ValueError('Invalid price data')
 
         price = ((provider_rate / 100) * auto_rate_percent) + provider_rate + auto_rate_fixed
-        return cls.round_price(price)
+        return cls.round_price(price, precision=auto_rate_format)
 
 
     @classmethod
@@ -70,8 +71,8 @@ class ServicePriceCalculator:
         return price
 
     @staticmethod
-    def round_price(price: Decimal) -> Decimal:
-        rounding_precision = Decimal(10) ** -RATE_FORMAT
+    def round_price(price: Decimal, precision: int = RATE_FORMAT) -> Decimal:
+        rounding_precision = Decimal(10) ** -precision
         return price.quantize(rounding_precision, rounding=ROUND_HALF_UP)
 
     @staticmethod

@@ -65,6 +65,7 @@ class ServiceSync:
     @classmethod
     def is_update_required(
         cls,
+        panel: Panel,
         service: Service,
         provider: AdditionalServices,
         provider_category: Category | None,
@@ -85,6 +86,7 @@ class ServiceSync:
                 provider_rate_converted,
                 service.auto_rate_fixed or Decimal(0),
                 service.auto_rate_percent or 0,
+                panel.service_auto_rate_format,
             )
         else:
             rate = service.price
@@ -113,6 +115,7 @@ class ServiceSync:
 
     def prepare_update_fields(
             self,
+            panel: Panel,
             panel_service: Service,
             provider_service: Service,
             provider_category: Category | None,
@@ -165,6 +168,7 @@ class ServiceSync:
                 provider_rate_converted,
                 panel_service.auto_rate_fixed or Decimal(0),
                 panel_service.auto_rate_percent or 0,
+                panel.service_auto_rate_format,
             )
             update_fields["price"] = price
 
@@ -194,6 +198,7 @@ class ServiceSync:
             currency_converted = True
 
         update_required = self.is_update_required(
+            panel,
             panel_service,
             provider,
             provider_category,
@@ -206,6 +211,7 @@ class ServiceSync:
             return False
 
         update_fields = self.prepare_update_fields(
+            panel,
             panel_service,
             provider_service,
             provider_category,
