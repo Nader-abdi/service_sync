@@ -234,6 +234,7 @@ class ServiceSync:
             self,
             root_panel_id: int,
             root_service_id: int,
+            full_update: bool = False,
     ) -> None:
         """
         Propagate root service state to all dependent services in the tree.
@@ -304,8 +305,14 @@ class ServiceSync:
 
             if not is_updated:
                 # cut tree to skip branches with no updates
-                skipped_nodes.add(node)
                 logging.info('No updates required for service %s in panel %s', panel_service.id, panel.site)
+                if not full_update:
+                    skipped_nodes.add(node)
+                    logging.info(
+                        "Skipping child services of service %s in panel %s: parent service is not updated",
+                        panel_service.id,
+                        panel.site,
+                    )
                 continue
             else:
                 logging.info('Updated service %s in panel %s', panel_service.id, panel.site)

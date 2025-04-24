@@ -38,13 +38,13 @@ def sync_services() -> None:
 
 
 @app.command()
-def sync_one_service(panel_id: int, service_id: int) -> None:
+def sync_one_service(panel_id: int, service_id: int, full_update: bool = False) -> None:
     """
     Run sync for one specific service.
     """
     from components.workers.service_sync import run_sync_one_service
 
-    run_sync_one_service(panel_id, service_id)
+    run_sync_one_service(panel_id, service_id, full_update)
 
 
 @app.callback()

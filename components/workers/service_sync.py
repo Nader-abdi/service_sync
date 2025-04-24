@@ -31,9 +31,12 @@ def process_panel_service_update_event(
         mysql_engine: Engine,
         postgresql_engine: Engine,
         rates_cache: Cache,
+        full_update: bool = False,
 ) -> None:
     """
     Process the message received from Kafka.
+
+    full_update – if True, do not skip services that are not changed. Fully check entire tree.
     """
     with (
         mysql_engine.connect() as connection,
@@ -57,6 +60,7 @@ def process_panel_service_update_event(
             sync_service.update_services_in_tree(
                 event.panel_id,
                 event.service_id,
+                full_update=full_update,
             )
 
 
@@ -142,7 +146,11 @@ def run_services_sync_workers() -> None:
     logging.info('All done threads finished.')
 
 
-def run_sync_one_service(panel_id: int, service_id: int) -> None:
+def run_sync_one_service(
+        panel_id: int,
+        service_id: int,
+        full_update: bool = False,
+) -> None:
     mysql_engine = get_db_engine(DBConfigMySQL.model_validate(config['db'][0]))
     postgresql_engine = get_postgresql_db_engine(DBConfigPostgres.model_validate(config['db_postgres'][0]))
     rates_cache: Cache = TTLCache(maxsize=1, ttl=60)
@@ -155,4 +163,5 @@ def run_sync_one_service(panel_id: int, service_id: int) -> None:
         mysql_engine=mysql_engine,
         postgresql_engine=postgresql_engine,
         rates_cache=rates_cache,
+        full_update=full_update,
     )
