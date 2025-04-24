@@ -16,6 +16,7 @@ from components.repositories.discounts import UserDiscountRepository, UserNotFou
 from components.repositories.users import UsersRepository
 from components.services.service_price_calculator import ServicePriceCalculator
 from config import config
+from config.models import DBConfigMySQL
 
 PRICE_LIMIT = 2147483647
 
@@ -327,14 +328,8 @@ def check_panel_services(
 
 
 def main(insert_sync_tasks: bool) -> None:
-    db_config = config['db'][0]
-    engine: Engine = get_db_engine(
-        host=db_config['host'],
-        username=db_config['user'],
-        password=db_config['password'],
-        port=db_config['port'] if 'port' in db_config else 3306,
-        database=db_config['database'],
-    )
+    db_config = DBConfigMySQL.model_validate(config['db'][0])
+    engine: Engine = get_db_engine(db_config)
     with engine.connect() as connection:
         active_panels = get_active_panels(connection)
         providers = get_internal_providers_dbs(connection)

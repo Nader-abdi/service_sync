@@ -9,6 +9,7 @@ from sqlalchemy import text
 from components.db.mysql import get_db_engine
 from components.db.postgresql import get_postgresql_db_engine
 from config import config
+from config.models import DBConfigMySQL, DBConfigPostgres
 from tests.helpers.data import (
     create_and_destroy_panel,
     create_service,
@@ -26,27 +27,18 @@ config['master_key'] = 'e5c1f2f2661f0ef442dbbcb893de1d75'
 
 @pytest.fixture(scope='session')
 def engine_base():
-    engine = get_db_engine(
-        username=config['db'][0]['user'],
-        password=config['db'][0]['password'],
-        host=config['db'][0]['host'],
-        port=config['db'][0]['port'],
-        database=None,
-    )
+    db_config = DBConfigMySQL.model_validate(config['db'][0])
+    db_config.database = None
+    engine = get_db_engine(db_config)
     yield engine
     engine.dispose()
 
 
 @pytest.fixture(scope='session')
 def engine_base_postgres():
-    db_config = config['db_postgres'][0]
-    engine = get_postgresql_db_engine(
-        username=db_config['user'],
-        password=db_config['password'],
-        host=db_config['host'],
-        port=db_config['port'],
-        database=None,
-    )
+    db_config = DBConfigPostgres.model_validate(config['db_postgres'][0])
+    db_config.database = None
+    engine = get_postgresql_db_engine(db_config)
     yield engine
     engine.dispose()
 
@@ -312,14 +304,8 @@ def service_sync_checker_initial(db_test):
 
 @pytest.fixture
 def connection():
-    engine = get_db_engine(
-        username=config['db'][0]['user'],
-        password=config['db'][0]['password'],
-        host=config['db'][0]['host'],
-        port=config['db'][0]['port'],
-        database=config['db'][0]['database'],
-        debug_logs=True,
-    )
+    db_config = DBConfigMySQL.model_validate(config['db'][0])
+    engine = get_db_engine(db_config, debug_logs=True)
     with engine.connect() as con:
         yield con
     engine.dispose()
@@ -327,15 +313,8 @@ def connection():
 
 @pytest.fixture
 def connection_postgresql(db_ddl_postgresql):
-    db_config = config['db_postgres'][0]
-    engine = get_postgresql_db_engine(
-        username=db_config['user'],
-        password=db_config['password'],
-        host=db_config['host'],
-        port=db_config['port'],
-        database=config['db'][0]['database'],
-        debug_logs=True,
-    )
+    db_config = DBConfigPostgres.model_validate(config['db_postgres'][0])
+    engine = get_postgresql_db_engine(db_config, debug_logs=True)
     with engine.connect() as con:
         yield con
     engine.dispose()

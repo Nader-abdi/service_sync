@@ -19,6 +19,7 @@ from components.repositories.users import UsersRepository
 from components.services.converter import RateConverter
 from components.services.service_sync import ServiceSync
 from config import config
+from config.models import DBConfigMySQL, DBConfigPostgres
 
 SERVICE_SYNC_TOPIC = 'panel-service-updates'
 SERVICE_SYNC_GROUP_ID = 'panel-service-updates-consumer'
@@ -115,22 +116,10 @@ def worker(
 def run_services_sync_workers() -> None:
     install_signals()
 
-    mysql_engine = get_db_engine(
-        host=config['db'][0]['host'],
-        port=config['db'][0]['port'],
-        username=config['db'][0]['user'],
-        password=config['db'][0]['password'],
-        database=config['db'][0]['database'],
-        pool_size=WORKERS,
-    )
-    postgresql_engine = get_postgresql_db_engine(
-        host=config['db_postgres'][0]['host'],
-        port=config['db_postgres'][0]['port'],
-        username=config['db_postgres'][0]['user'],
-        password=config['db_postgres'][0]['password'],
-        database=config['db_postgres'][0]['database'],
-        pool_size=WORKERS,
-    )
+    mysql_config = DBConfigMySQL.model_validate(config['db'][0])
+    mysql_engine = get_db_engine(mysql_config, pool_size=WORKERS)
+    pg_config = DBConfigPostgres.model_validate(config['db_postgres'][0])
+    postgresql_engine = get_postgresql_db_engine(pg_config, pool_size=WORKERS)
     rates_cache: Cache = TTLCache(maxsize=1, ttl=60)
 
     logging.info('Starting %s workers', WORKERS)
@@ -154,22 +143,8 @@ def run_services_sync_workers() -> None:
 
 
 def run_sync_one_service(panel_id: int, service_id: int) -> None:
-    mysql_engine = get_db_engine(
-        host=config['db'][0]['host'],
-        port=config['db'][0]['port'],
-        username=config['db'][0]['user'],
-        password=config['db'][0]['password'],
-        database=config['db'][0]['database'],
-        pool_size=1,
-    )
-    postgresql_engine = get_postgresql_db_engine(
-        host=config['db_postgres'][0]['host'],
-        port=config['db_postgres'][0]['port'],
-        username=config['db_postgres'][0]['user'],
-        password=config['db_postgres'][0]['password'],
-        database=config['db_postgres'][0]['database'],
-        pool_size=1,
-    )
+    mysql_engine = get_db_engine(DBConfigMySQL.model_validate(config['db'][0]))
+    postgresql_engine = get_postgresql_db_engine(DBConfigPostgres.model_validate(config['db_postgres'][0]))
     rates_cache: Cache = TTLCache(maxsize=1, ttl=60)
     event = PanelServiceUpdateEvent(
         panel_id=panel_id,

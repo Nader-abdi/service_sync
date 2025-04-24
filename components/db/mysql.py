@@ -1,23 +1,21 @@
 from sqlalchemy import URL, Engine, create_engine
 
+from config.models import DBConfigMySQL
+
 
 def get_db_engine(
-    username: str,
-    password: str,
-    host: str,
-    port: int,
-    database: str | None = None,
+    db_config: DBConfigMySQL,
     pool_size: int = 0,
     debug_logs: bool = False,
 ) -> Engine:
     return create_engine(
         URL.create(
             drivername='mysql+mysqlconnector',
-            username=username,
-            password=password,
-            host=host,
-            port=port,
-            database=database,
+            username=db_config.user,
+            password=db_config.password,
+            host=db_config.host,
+            port=db_config.port,
+            database=db_config.database,
         ),
         pool_pre_ping=True,
         pool_size=pool_size,
