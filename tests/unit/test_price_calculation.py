@@ -65,3 +65,19 @@ def test_count_price_rounded(original_rate, custom_rate, user_discount, user_lev
         user_discount,
         user_level_discount,
     ) == expected
+
+
+@pytest.mark.parametrize(
+    "price, precision, expected",
+    (
+        (Decimal('0.0019999999999'), 3, Decimal('0.002')),
+        (Decimal('0.0019999999999'), 2, Decimal('0.01')),
+        (Decimal('0.0019999999999'), 1, Decimal('0.1')),
+        (Decimal('0.0019999999999'), 0, Decimal('1')),
+        (Decimal('0.0001'), 4, Decimal('0.0001')),
+        (Decimal('0.00001'), 4, Decimal('0.0001')),
+        (Decimal('0.00001'), 5, Decimal('0.00001')),
+    ),
+)
+def test_round_service_price(price, precision, expected):
+    assert ServicePriceCalculator.round_service_price(price, precision) == expected

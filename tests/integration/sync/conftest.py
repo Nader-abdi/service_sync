@@ -102,6 +102,45 @@ def service_panel_2_fixed_rate(
 
 
 @pytest.fixture
+def service_panel_2_fixed_rate_to_be_rounded(
+        service_panel_1_basic,
+        panel__panel_1,
+        panel__panel_1_provider,
+        panel__panel_2,
+        panel_1_as_provider_to_panel_2,
+        connection,
+        connection_postgresql,
+):
+    service = create_service(
+        panel_db=panel__panel_2.db,
+        connection=connection,
+        attributes={
+            'id': 1,
+            'price': Decimal('90.00'),
+            'provider_rate': Decimal('90.00'),  # not updated yet
+            'provider_id': 1,
+            'provider_service_id': '1',
+            'auto_rate': 1,
+            'auto_rate_fixed': Decimal('0.0001'),  # service auto rate format is 2, expect round up to 100.01 after sync
+        }
+    )
+    relation = PanelServicesRelation(
+        id=0,
+        panel_id=panel__panel_2.id,
+        service_id=service.id,
+        parent_panel_id=panel__panel_1.id,
+        parent_provider_id=panel__panel_1_provider.provider_id,
+        parent_service_id=service_panel_1_basic.id,
+        parent_provider_type=panel__panel_1_provider.type,
+    )
+    save_relation(
+        relation,
+        connection_postgresql,
+    )
+    return service
+
+
+@pytest.fixture
 def service_panel_2_fixed_and_percent_rate(
         service_panel_1_basic,
         panel__panel_1,
@@ -139,6 +178,7 @@ def service_panel_2_fixed_and_percent_rate(
         connection_postgresql,
     )
     return service
+
 
 @pytest.fixture
 def service_panel_2_no_changes(

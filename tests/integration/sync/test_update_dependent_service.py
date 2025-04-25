@@ -21,6 +21,7 @@ from components.repositories.users import UsersRepository
     [
         ('service_panel_1_basic', 'category_panel_1', 'service_panel_2_fixed_rate', Decimal('101'), True),
         ('service_panel_1_basic', 'category_panel_1', 'service_panel_2_fixed_and_percent_rate', Decimal('111'), True),
+        ('service_panel_1_basic', 'category_panel_1', 'service_panel_2_fixed_rate_to_be_rounded', Decimal('100.01'), True),
         ('service_panel_1_basic', 'category_panel_1', 'service_panel_2_no_changes', Decimal('110'), False),
         ('service_panel_1_basic', 'category_panel_1', 'service_panel_2_auto_disabled', Decimal('100500'), False),
     ],
