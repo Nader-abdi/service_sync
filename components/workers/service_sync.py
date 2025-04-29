@@ -71,7 +71,7 @@ def worker(
 ) -> None:
     consumer = Consumer(
         {
-            "bootstrap.servers": ','.join(config["kafka"]["bootstrap_servers"]),
+            "bootstrap.servers": ','.join(config["kafka"]["brokers"]),
             "group.id": SERVICE_SYNC_GROUP_ID,
             "auto.offset.reset": "earliest",
             "isolation.level": "read_uncommitted",

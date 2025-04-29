@@ -27,7 +27,7 @@
     }
   ],
   "kafka": {
-    "bootstrap_servers": [
+    "brokers": [
       "localhost:9092"
     ]
   },
