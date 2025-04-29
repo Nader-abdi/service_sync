@@ -351,7 +351,7 @@ def run(insert_sync_tasks: bool = False) -> None:
     start_time = time.time()
     kafka_producer = Producer(
         {
-            'bootstrap.servers': ','.join(config['kafka']['bootstrap_servers']),
+            'bootstrap.servers': ','.join(config['kafka']['brokers']),
         }
     )
     main(insert_sync_tasks, kafka_producer)
