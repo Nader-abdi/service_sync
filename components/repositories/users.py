@@ -12,9 +12,11 @@ class UsersRepository:
 
     def get_user_by_apikey_encoded(
             self,
-            apikey_encoded: str,
+            apikey_encoded: str | None,
             panel_db: str,
     ) -> User | None:
+        if not apikey_encoded:
+            return None
         apikey = get_decrypted_key(
             apikey_encoded.encode(),
             CRYPTO_CONFIG,

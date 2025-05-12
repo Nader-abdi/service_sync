@@ -291,7 +291,7 @@ class ServiceSync:
             else:
                 provider_category = None
 
-            provider_key = self.panels_repo.get_panel_users_key(panel.id)[provider.provider_id]
+            provider_key = self.panels_repo.get_panel_users_key(panel.id).get(provider.provider_id)
             user = self.users_repo.get_user_by_apikey_encoded(provider_key, provider_panel.db)
 
             if user is None:
