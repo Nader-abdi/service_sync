@@ -184,7 +184,11 @@ class ServiceSync:
             provider_category: Category | None,
             provider_service: Service,
     ) -> bool:
-        user_discount_repo = self.users_repo.get_user_discount_repo(panel.id, panel.db, user)
+        user_discount_repo = self.users_repo.get_user_discount_repo(
+            provider_panel.id,
+            provider_panel.db,
+            user,
+        )
         provider_rate = self.get_provider_rate(user_discount_repo, provider_service)
         if provider_panel.currency_code == panel.currency_code:
             provider_rate_converted = provider_rate
