@@ -251,8 +251,6 @@ class ServiceSync:
         """
         logging.info(f'Updating services in tree for panel {root_panel_id}, service {root_service_id}')
 
-        self.panels_repo.clear_cache()
-
         skipped_nodes: set[ServiceNode] = set()
 
         tree = self.tree_repo.get_service_tree(root_panel_id, root_service_id)

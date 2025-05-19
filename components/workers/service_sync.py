@@ -3,7 +3,7 @@ import threading
 from contextlib import closing
 
 import sqlalchemy.exc
-from cachetools import Cache, TTLCache
+from cachetools import Cache, LRUCache, TTLCache
 from confluent_kafka import Consumer, Message
 from sqlalchemy import Engine
 
@@ -31,6 +31,7 @@ def process_panel_service_update_event(
         mysql_engine: Engine,
         postgresql_engine: Engine,
         rates_cache: Cache,
+        panels_cache: Cache | None = None,
         full_update: bool = False,
 ) -> None:
     """
@@ -43,7 +44,7 @@ def process_panel_service_update_event(
         postgresql_engine.connect() as pg_connection,
     ):
         tree_service = PanelServicesRelationsRepository(pg_connection)
-        panels_repo = PanelsRepository(connection)
+        panels_repo = PanelsRepository(connection, panels_cache)
         services_repo = ServicesRepository(connection)
         users_repo = UsersRepository(connection)
         converter = RateConverter(connection, cache=rates_cache)
@@ -92,6 +93,7 @@ def worker(
                 GLOBAL_STOP_EVENT.wait(1)
                 continue
 
+            panels_cache: Cache = LRUCache(maxsize=100)
             try:
                 logging.info('received message with offset: %s', message.offset())
                 event = PanelServiceUpdateEvent.model_validate_json(message.value())
@@ -100,6 +102,7 @@ def worker(
                     mysql_engine=mysql_engine,
                     postgresql_engine=postgresql_engine,
                     rates_cache=rates_cache,
+                    panels_cache=panels_cache,
                 )
                 consumer.commit()
             except sqlalchemy.exc.OperationalError as e:
@@ -115,6 +118,8 @@ def worker(
                 # log the exception and commit the message to avoid infinite loop
                 logging.exception(e)
                 consumer.commit()
+            finally:
+                panels_cache.clear()
 
 
 def run_services_sync_workers() -> None:
@@ -154,6 +159,7 @@ def run_sync_one_service(
     mysql_engine = get_db_engine(DBConfigMySQL.model_validate(config['db'][0]))
     postgresql_engine = get_postgresql_db_engine(DBConfigPostgres.model_validate(config['db_postgres'][0]))
     rates_cache: Cache = TTLCache(maxsize=1, ttl=60)
+    panels_cache: Cache = LRUCache(maxsize=100)
     event = PanelServiceUpdateEvent(
         panel_id=panel_id,
         service_id=service_id,
@@ -163,5 +169,6 @@ def run_sync_one_service(
         mysql_engine=mysql_engine,
         postgresql_engine=postgresql_engine,
         rates_cache=rates_cache,
+        panels_cache=panels_cache,
         full_update=full_update,
     )
