@@ -1,3 +1,4 @@
+import threading
 from decimal import ROUND_HALF_UP, Decimal
 
 import cachetools
@@ -8,6 +9,8 @@ from components.repositories.exchange import ExchangeRateRepository
 
 MIN_VALUE = Decimal('0.00001')
 DECIMALS = 5
+
+cache_lock = threading.Lock()
 
 
 class RateConverter:
@@ -62,6 +65,7 @@ class RateConverter:
 
     @cachetools.cachedmethod(
         lambda self: self.cache,
+        lock=lambda self: cache_lock,
     )
     def get_all_latest_rates(self) -> dict[str, Decimal]:
         return self.get_all_latest_rates_from_db()
