@@ -16,10 +16,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Set up Python and uv
+        uses: astral-sh/setup-uv@v6
         with:
-          python-version: 3.13
+          pyproject-file: "pyproject.toml"
+          enable-cache: true
 
       - uses: extractions/netrc@v2
         with:
@@ -27,18 +28,11 @@ jobs:
           username: ''
           password: ${{ secrets.REPOSITORYTOKEN }}
 
-      - name: Install pipenv
+
+      - name: Install the project
         run: |
-          python -m pip install --upgrade pipenv wheel
-      - id: cache-pipenv
-        uses: actions/cache@v4
-        with:
-          path: ~/.local/share/virtualenvs
-          key: ${{ runner.os }}-pipenv-${{ hashFiles('**/Pipfile.lock') }}
-
-      - name: Install dependencies
-        if: steps.cache-pipenv.outputs.cache-hit != 'true'
-        run: pipenv install --dev --deploy
-
+          uv venv .venv
+          source .venv/bin/activate
+          uv sync --all-extras --dev
       - name: Check types with mypy
-        run: pipenv run mypy .
+        run: uv run mypy .
