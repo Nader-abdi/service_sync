@@ -1,3 +1,20 @@
+[project]
+name = "service_sync"
+version = "0.1.0"
+description = "ServiceSync API"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "mysql-connector-python",
+    "sentry-sdk",
+    "typer",
+    "httpx",
+    "sqlalchemy",
+    "pydantic",
+    "confluent-kafka",
+    "pp-python-libs @ git+https://github.com/perfectpanel/pp_python_libs.git@v0.1.1",
+]
+
 [tool.pytest.ini_options]
 addopts = "--cov --junitxml=./pytest.xml"
 
@@ -53,3 +70,11 @@ exclude_also = [
 ]
 skip_covered = true
 show_missing = true
+
+[tool.uv]
+dev-dependencies = [
+    "mypy",
+    "pytest",
+    "pytest-cov",
+    "ruff",
+]
