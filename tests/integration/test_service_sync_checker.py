@@ -1,3 +1,6 @@
+from unittest.mock import MagicMock
+
+import pydantic_core
 import pytest
 import decimal
 
@@ -51,7 +54,8 @@ def test_service_sync_checker_run_do_insert(
     Service 3 – valid rate, custom rate with percentage
     Service 4 – invalid rate, no discount, no custom rate
     """
-    main(insert_sync_tasks=insert_sync_tasks)
+    kafka_producer = MagicMock()
+    main(insert_sync_tasks=insert_sync_tasks, kafka_producer=kafka_producer)
 
     rows = connection.execute(text("SELECT * FROM panel_service_update ORDER BY id;")).mappings().all()
     if insert_sync_tasks:
@@ -64,11 +68,15 @@ def test_service_sync_checker_run_do_insert(
     else:
         assert len(rows) == 0
 
-    rows = connection.execute(text("SELECT * FROM panel_service_sync_errors ORDER BY id;")).mappings().all()
+    kafka_producer.produce.assert_called_once()
+    args = kafka_producer.produce.call_args
+    assert args.args[0] == 'panel_service_sync_errors'
 
-    assert len(rows) == 1
-    assert rows[0]['id'] == 1
-    assert rows[0]['panel_id'] == 2
-    assert rows[0]['service_id'] == 4
-    assert rows[0]['provider_rate_counted'] == decimal.Decimal('333.00')
-    assert rows[0]['provider_rate'] == decimal.Decimal('3333.00')
+    unpacked_args = pydantic_core.from_json(args.kwargs['value'])
+    assert unpacked_args['panel_id'] == 2
+    assert unpacked_args['service_id'] == 4
+    assert unpacked_args['provider_id'] == 1
+    assert unpacked_args['provider_service_id'] == 1
+    assert unpacked_args['provider_rate'] == '3333.0000000'
+    assert unpacked_args['provider_rate_counted'] == '333.0000'
+    assert unpacked_args['additional_data'] == '{"custom_rate_price":null,"custom_rate_percent":null,"user_discount":0,"user_level_discount":0,"provider_service_price":"333.0000"}'
