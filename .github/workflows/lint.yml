@@ -35,4 +35,4 @@ jobs:
           source .venv/bin/activate
           uv sync --all-extras --dev
       - name: Check types with mypy
-        run: uv run mypy .
+        run: uv run mypy . --install-types
