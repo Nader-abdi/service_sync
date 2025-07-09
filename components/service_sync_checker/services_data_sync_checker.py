@@ -5,6 +5,7 @@ from typing import Any, Sequence
 
 import pydantic_core
 from confluent_kafka import Producer
+from sentry_sdk import monitor
 from sqlalchemy import Connection, Engine, RowMapping, text
 
 from components.db.mysql import get_db_engine
@@ -12,7 +13,6 @@ from components.enums import ServiceSyncType
 from components.models.helpers import DependentService, DependentServiceChecked
 from components.models.panel.service import BaseService
 from components.models.panels import InternalProviderInfo, Panel
-from components.monitors import site24_cron_monitor
 from components.repositories.discounts import UserDiscountRepository, UserNotFoundError
 from components.repositories.users import UsersRepository
 from components.services.service_price_calculator import ServicePriceCalculator
@@ -342,7 +342,7 @@ def main(
     kafka_producer.flush()
 
 
-@site24_cron_monitor(config.get('service_sync_v2', {}).get('service_sync_checker_monitor', ''))
+@monitor('services-sync-checker')
 def run(insert_sync_tasks: bool = False) -> None:
     start_time = time.time()
     kafka_producer = Producer(
