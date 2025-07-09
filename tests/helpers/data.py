@@ -7,8 +7,10 @@ from typing import Any, Generator
 from pp_python_libs import crypto
 from sqlalchemy import text, Connection
 
-from components.models import CustomRate, UserLevel
+from components.models.panel.user_price import CustomRate
+from components.models.panel import UserLevel, Service, Category
 from components.enums import PanelModulesStatus, PanelDefaultModules
+from components.models.panels import PanelServicesRelation, Panel, AdditionalServices
 from config import CRYPTO_CONFIG
 from tests.helpers.dump import load_dump
 
@@ -23,18 +25,35 @@ VALUES (:provider_id, :res, :name, :panel_id, :apihelp, :content, :name_script, 
 """
 
 INSERT_USER_SERVICES = """
-INSERT INTO `user_services` (`id`, `pid`, `panel_id`, `aid`, `provider_id`, `provider_user_id`, `passwd_hash`, `apikey_hash`, `login_hash`, `alias`)
-VALUES (:id, :pid, :panel_id, :aid, :provider_id, :provider_user_id, :passwd_hash, :apikey_hash, :login_hash, :alias)
+INSERT INTO `user_services` (`pid`, `panel_id`, `aid`, `provider_id`, `provider_user_id`, `passwd_hash`, `apikey_hash`, `login_hash`, `alias`)
+VALUES (:pid, :panel_id, :aid, :provider_id, :provider_user_id, :passwd_hash, :apikey_hash, :login_hash, :alias)
 """
 
 
 @contextmanager
+def create_and_destroy_panel(
+        panel_id: int,
+        panel_db: str,
+        connection: Connection,
+        attributes: dict[str, Any],
+) -> Generator[Panel, None, None]:
+    """
+    Context manager to create and destroy a panel for testing purposes.
+    """
+    try:
+        panel = create_panel(panel_id, panel_db, connection, attributes)
+        yield panel
+    finally:
+        connection.execute(text(f'DROP DATABASE IF EXISTS {panel_db};'))
+        connection.commit()
+
+
 def create_panel(
         panel_id: int,
         panel_db: str,
         connection: Connection,
         attributes: dict[str, Any],
-) -> Generator[dict[str, dict[str, Any]], None, None]:
+) -> Panel:
     site = f'test-panel-{panel_id}.test'
     project_attributes = {
         'id': panel_id,
@@ -110,6 +129,7 @@ def create_panel(
         'skype_field': 1,
         'service_description': 0,
         'service_categories': 0,
+        'service_auto_rate_format': 2,
         'last_payment': 0,
         'ticket_per_user': 1,
         'auto_order': 1,
@@ -139,13 +159,26 @@ def create_panel(
         'export_custom_variables': 1,
     }
     project_attributes = project_attributes | attributes
+    connection.execute(text(f'CREATE DATABASE IF NOT EXISTS {panel_db};'))
+    connection.execute(
+        text(INSERT_PROJECT_QUERY),
+        project_attributes,
+    )
+    load_dump('tests/data/panel_template.sql', panel_db)
+    return Panel.model_validate(project_attributes)
+
+
+def create_internal_provider(
+        panel: Panel,
+        connection: Connection,
+) -> AdditionalServices:
     provider_attributes = {
-        'name': site,
-        'provider_id': project_attributes['id'],
-        'panel_id': project_attributes['id'],
-        'res': project_attributes['id'],
+        'name': panel.site,
+        'provider_id': panel.id,
+        'panel_id': panel.id,
+        'res': panel.id,
         'name_script': 'perfectpanel',
-        'apihelp': f'http://{project_attributes["site"]}/api',
+        'apihelp': f'http://{panel.site}/api',
         'content': '',
         'type': 1,
         'status': 1,
@@ -173,7 +206,7 @@ def create_panel(
         'service_view': 1,
         'service_auto_min': 1,
         'service_auto_max': 1,
-        'currency': project_attributes['currency_code'],
+        'currency': panel.currency_code,
         'import': 1,
         'provider_authkeys_field': 0,
         'refill': 1,
@@ -187,32 +220,54 @@ def create_panel(
         'send_method': 1,
         'provider_rate': 1,
         'service_options': '[]',
-        'hash_id': hashlib.md5(str(panel_id).encode()).hexdigest()[:5],
+        'hash_id': hashlib.md5(str(panel.id).encode()).hexdigest()[:5],
     }
-    connection.execute(text(f'CREATE DATABASE IF NOT EXISTS {panel_db};'))
-    connection.execute(
-        text(INSERT_PROJECT_QUERY),
-        project_attributes,
-    )
     connection.execute(
         text(INSERT_ADDITIONAL_SERVICES_QUERY),
         provider_attributes,
     )
     connection.commit()
-    load_dump('tests/data/panel_template.sql', panel_db)
-    yield {
-        'panel': project_attributes,
-        'provider': provider_attributes,
+    return AdditionalServices.model_validate(provider_attributes)
+
+
+def create_category(
+        panel_db: str,
+        connection: Connection,
+        attributes: dict[str, Any] | None = None,
+) -> Category:
+    if attributes is None:
+        attributes = {}
+
+    category_attributes = {
+        'id': 1,
+        'name': 'Default Category',
+        'position': 1,
+        'act': 1,
+        'deleted': 0,
     }
-    connection.execute(text(f'DROP DATABASE IF EXISTS {panel_db};'))
+
+    category_attributes.update(attributes)
+
+    insert_query = f"""
+        INSERT INTO {panel_db}.`category` (`id`, `name`, `position`, `act`, `deleted`)
+        VALUES (:id, :name, :position, :act, :deleted)
+        """
+    connection.execute(text(insert_query), category_attributes)
     connection.commit()
+
+    inserted = connection.execute(
+        text(f"SELECT * FROM {panel_db}.`category` WHERE id = :id"),
+        {'id': category_attributes['id']},
+    ).mappings().one()
+    connection.commit()
+    return Category.model_validate(inserted)
 
 
 def create_service(
         panel_db: str,
         connection: Connection,
         attributes: dict[str, Any] | None = None,
-):
+) -> Service:
     if attributes is None:
         attributes = {}
 
@@ -245,21 +300,19 @@ def create_service(
         'provider_id': 1,
         'provider_service_id': 2,
         'provider_rate': 1,
-        'last_count': 0,
-        'current_count': 0,
         'provider_rate_converted': None,
         'provider_min': 1,
         'provider_max': 1000,
+        'provider_increment': 1,
         'auto_min': 0,
         'auto_max': 0,
         'auto_rate': 1,
         'auto_status': 0,
-        'auto_rate_fixed': 0,
-        'auto_rate_percent': 0,
+        'auto_rate_fixed': None,
+        'auto_rate_percent': None,
         'provider_notify': 0,
         'deleted': 0,
         'refiller': 1,
-        'seo': 1,
         'refiller_expiry_day': 1000,
         'refiller_provider_service_id': 1,
         'refiller_provider_service_params': 1,
@@ -273,11 +326,18 @@ def create_service(
     service_attributes = service_attributes | attributes
 
     insert_query = f"""
-    INSERT INTO {panel_db}.`services` (`id`, `reid`, `params`, `type`, `res`, `mode`, `refill`, `cancel`, `drip_feed`, `name`, `desc`, `price`, `overflow`, `increment`, `minprice`, `date`, `ts_updated_at`, `act`, `units`, `min`, `max`, `position`, `cid`, `validation`, `start_count`, `start_type`, `link_type`, `drip_feed_orders`, `provider_id`, `provider_service_id`, `provider_rate`, `provider_rate_converted`, `provider_min`, `provider_max`, `auto_min`, `auto_max`, `auto_rate`, `auto_status`, `auto_rate_fixed`, `auto_rate_percent`, `provider_notify`, `deleted`, `refiller`, `refiller_expiry_day`, `refiller_provider_service_id`, `refiller_type`, `fake_subscription`)
-    VALUES (:id, :reid, :params, :type, :res, :mode, :refill, :cancel, :drip_feed, :name, :desc, :price, :overflow, :increment, :minprice, :date, :ts_updated_at, :act, :units, :min, :max, :position, :cid, :validation, :start_count, :start_type, :link_type, :drip_feed_orders, :provider_id, :provider_service_id, :provider_rate, :provider_rate_converted, :provider_min, :provider_max, :auto_min, :auto_max, :auto_rate, :auto_status, :auto_rate_fixed, :auto_rate_percent, :provider_notify, :deleted, :refiller, :refiller_expiry_day, :refiller_provider_service_id, :refiller_type, :fake_subscription)
+    INSERT INTO {panel_db}.`services` ({", ".join(f'`{field}`' for field in service_attributes.keys())})
+    VALUES ({", ".join(f':{field}' for field in service_attributes.keys())})
     """
     connection.execute(text(insert_query), service_attributes)
     connection.commit()
+
+    inserted = connection.execute(
+        text(f"SELECT * FROM {panel_db}.`services` WHERE id = :id"),
+        {'id': service_attributes['id']},
+    ).mappings().one()
+    connection.commit()
+    return Service.model_validate(inserted)
 
 
 def create_user(
@@ -361,7 +421,6 @@ def connect_panel_as_provider(
         connection: Connection,
 ) -> None:
     user_service_attributes = {
-        'id': 1,
         'pid': 1,
         'panel_id': panel_id,
         'aid': provider_id,
@@ -378,14 +437,14 @@ def connect_panel_as_provider(
 
 
 def set_panel_user_custom_rates(
-        panel: dict[str, Any],
+        panel: Panel,
         user_id: int,
         service_id: int,
         custom_rate: CustomRate,
         connection: Connection,
-):
+) -> None:
     query = f"""
-    INSERT INTO {panel["db"]}.user_prices (`uid`, `sid`, `price`, `percent`) VALUES
+    INSERT INTO {panel.db}.user_prices (`uid`, `sid`, `price`, `percent`) VALUES
     (:user_id, :service_id, :price, :percent)
     """
 
@@ -402,12 +461,12 @@ def set_panel_user_custom_rates(
 
 
 def create_user_levels(
-        panel: dict[str, Any],
+        panel: Panel,
         levels: list[UserLevel],
         connection: Connection,
-):
+) -> None:
     query = f"""
-    INSERT INTO {panel["db"]}.user_levels (`id`, `total_spent`, `discount`, `is_default`, `created_at`, `updated_at`) VALUES
+    INSERT INTO {panel.db}.user_levels (`id`, `total_spent`, `discount`, `is_default`, `created_at`, `updated_at`) VALUES
     (:id, :total_spent, :discount, :is_default, :created_at, :updated_at)
     """
 
@@ -430,9 +489,24 @@ def create_user_levels(
         text(query),
         {
             'id': 1,
-            'panel_id': panel['id'],
+            'panel_id': panel.id,
             'module_id': PanelDefaultModules.USER_LEVEL_SYSTEM,
             'status': PanelModulesStatus.ENABLED,
         }
+    )
+    connection.commit()
+
+
+def save_relation(
+        relation: PanelServicesRelation,
+        connection: Connection,
+) -> None:
+    params = relation.model_dump(exclude={'id'})
+    connection.execute(
+        text(
+            f"INSERT INTO panel_services_relations ({', '.join(params.keys())}) "
+            f"VALUES ({', '.join([':' + field for field in params.keys()])});"
+        ),
+        params,
     )
     connection.commit()

@@ -4,15 +4,16 @@ from functools import lru_cache
 
 from sqlalchemy import Connection, text
 
-from components.models import CustomRate, User
-from components.user_level_system import UserLevelService
+from components.models.panel import User
+from components.models.panel.user_price import CustomRate
+from components.repositories.user_level_system import UserLevelRepository
 
 
 class UserNotFoundError(Exception):
     pass
 
 
-class UserDiscountService:
+class UserDiscountRepository:
     def __init__(
         self,
         panel_id: int,
@@ -24,7 +25,7 @@ class UserDiscountService:
         self.panel_db = panel_db
         self.user = user
         self.connection = connection
-        self.user_level_service = UserLevelService(self.panel_id, self.panel_db, self.connection)
+        self.user_level_service = UserLevelRepository(self.panel_id, self.panel_db, self.connection)
 
     @functools.lru_cache(maxsize=1)
     def get_custom_rates(self) -> dict[int, CustomRate]:

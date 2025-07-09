@@ -17,6 +17,17 @@ jobs:
         options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=3
         ports:
           - 3306:3306
+      postgres:
+        image: postgres
+        env:
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
 
     runs-on: ubuntu-latest
     steps:
@@ -27,6 +38,11 @@ jobs:
         with:
           pyproject-file: "pyproject.toml"
           enable-cache: true
+
+      - name: Set up PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
 
       - uses: extractions/netrc@v2
         with:
@@ -42,8 +58,6 @@ jobs:
 
       - name: Test with pytest
         run: |          
-          # change with real mysql healthcheck later
-          sleep 15
           uv run pytest 2>&1 | tee ./pytest-coverage.txt; exit ${PIPESTATUS[0]}
 
       - name: Pytest coverage comment

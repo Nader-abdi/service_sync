@@ -17,8 +17,3 @@ class ServiceSyncType(IntEnum):
     CHANGE_LEVEL = 4
     EDIT_LEVEL_SERVICE_DISCOUNT = 5
     SERVICE_SYNC_CHECKER = 6
-
-
-class UserPriceMode(IntEnum):
-    VALUE = 0
-    PERCENT = 1

@@ -27,6 +27,26 @@ def services_data_sync_checker(
     services_data_sync_checker.run(insert_sync_tasks)
 
 
+@app.command()
+def sync_services() -> None:
+    """
+    Run kafka consumers to update services when parent service update event occurs.
+    """
+    from components.workers.service_sync import run_services_sync_workers
+
+    run_services_sync_workers()
+
+
+@app.command()
+def sync_one_service(panel_id: int, service_id: int, full_update: bool = False) -> None:
+    """
+    Run sync for one specific service.
+    """
+    from components.workers.service_sync import run_sync_one_service
+
+    run_sync_one_service(panel_id, service_id, full_update)
+
+
 @app.callback()
 def callback(
         loglevel: Annotated[

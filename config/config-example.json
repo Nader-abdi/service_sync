@@ -17,6 +17,15 @@
       "database": "panels"
     }
   ],
+  "db_postgres": [
+    {
+      "host": "127.0.0.1",
+      "port": 5432,
+      "user": "postgres",
+      "password": "postgres",
+      "database": "panels"
+    }
+  ],
   "kafka": {
     "brokers": [
       "localhost:9092"

@@ -1,7 +1,6 @@
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 
-from components.enums import UserPriceMode
-from components.models import CustomRate
+from components.models.panel.user_price import CustomRate, UserPriceMode
 from config import MIN_PRICE, RATE_FORMAT
 
 
@@ -9,6 +8,23 @@ class ServicePriceCalculator:
     """
     The class is responsible for calculating the price for the user based on the original rate and discounts.
     """
+
+    @classmethod
+    def calculate_auto_price(
+            cls,
+            provider_rate: Decimal,
+            auto_rate_fixed: Decimal,
+            auto_rate_percent: int,
+            auto_rate_format: int,
+    ) -> Decimal:
+        """
+        Calculate price for resold service based on provider rate and extra charges.
+        """
+        if not isinstance(provider_rate, Decimal):
+            raise ValueError('Invalid price data')
+
+        price = ((provider_rate / 100) * auto_rate_percent) + provider_rate + auto_rate_fixed
+        return cls.round_service_price(price, precision=auto_rate_format)
 
     @classmethod
     def calculate_price(
@@ -54,9 +70,26 @@ class ServicePriceCalculator:
         return price
 
     @staticmethod
-    def round_price(price: Decimal) -> Decimal:
-        rounding_precision = Decimal(10) ** -RATE_FORMAT
+    def round_price(price: Decimal, precision: int = RATE_FORMAT) -> Decimal:
+        """
+        General rounding function for the prices.
+        """
+        rounding_precision = Decimal(10) ** -precision
         return price.quantize(rounding_precision, rounding=ROUND_HALF_UP)
+
+    @staticmethod
+    def round_service_price(price: Decimal, precision: int) -> Decimal:
+        """
+        Reseller's price rounding function.
+        This function is used to round the price for the reseller. Always round up to avoid negative profits.
+
+        >>> ServicePriceCalculator.round_service_price(Decimal(0.0019999999999), 3) == Decimal('0.002')
+        >>> ServicePriceCalculator.round_service_price(Decimal(0.0019999999999), 2) == Decimal('0.01')
+        >>> ServicePriceCalculator.round_service_price(Decimal(0.0019999999999), 1) == Decimal('0.1')
+        >>> ServicePriceCalculator.round_service_price(Decimal(0.0019999999999), 0) == Decimal('1')
+        """
+        rounding_precision = Decimal(10) ** -precision
+        return price.quantize(rounding_precision, ROUND_CEILING)
 
     @staticmethod
     def get_custom_rate_price(price: Decimal, custom_rate: CustomRate) -> Decimal:

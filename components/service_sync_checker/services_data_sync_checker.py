@@ -9,18 +9,15 @@ from sentry_sdk import monitor
 from sqlalchemy import Connection, Engine, RowMapping, text
 
 from components.db.mysql import get_db_engine
-from components.discount_service import UserDiscountService, UserNotFoundError
 from components.enums import ServiceSyncType
-from components.models import (
-    DependentService,
-    DependentServiceChecked,
-    InternalProviderInfo,
-    Panel,
-    Service,
-)
-from components.service_price_calculator import ServicePriceCalculator
-from components.user_service import get_user_by_apikey_encoded
+from components.models.helpers import DependentService, DependentServiceChecked
+from components.models.panel.service import BaseService
+from components.models.panels import InternalProviderInfo, Panel
+from components.repositories.discounts import UserDiscountRepository, UserNotFoundError
+from components.repositories.users import UsersRepository
+from components.services.service_price_calculator import ServicePriceCalculator
 from config import config
+from config.models import DBConfigMySQL
 
 PRICE_LIMIT = 2147483647
 
@@ -51,7 +48,7 @@ def get_internal_providers_dbs(connection: Connection) -> dict[int, InternalProv
 
 
 def get_active_panels(connection: Connection) -> list[Panel]:
-    query = "SELECT id, db, service_auto_rate_format, site FROM project where act = 1 and db <> '';"
+    query = "SELECT id, db, service_auto_rate_format, site, currency_code FROM project where act = 1 and db <> '';"
     result = connection.execute(text(query)).mappings().all()
     return [
         Panel(
@@ -59,6 +56,7 @@ def get_active_panels(connection: Connection) -> list[Panel]:
             db=row['db'],
             site=row['site'],
             service_auto_rate_format=row['service_auto_rate_format'],
+            currency_code=row['currency_code'],
         ) for row in result
     ]
 
@@ -129,7 +127,7 @@ def get_provider_services(
     rows = connection.execute(text(query), {'provider_id': provider.provider_id}).mappings().all()
     services = [
         DependentService(
-            panel_service=Service(
+            panel_service=BaseService(
                 id=row['panel_service_id'],
                 price=row['panel_price'],
                 provider_id=row['panel_provider_id'],
@@ -138,7 +136,7 @@ def get_provider_services(
                 max=row['panel_max'],
                 act=row['panel_act'],
             ),
-            provider_service=Service(
+            provider_service=BaseService(
                 id=row['provider_service_id'],
                 price=row['provider_price'],
                 provider_id=row['provider_provider_id'],
@@ -166,7 +164,7 @@ def validate_dependent_price(
 
 
 def select_incompatible_price_services(
-        discount_service: UserDiscountService,
+        discount_service: UserDiscountRepository,
         dependent_services: list[DependentService],
 ) -> list[DependentServiceChecked]:
     incompatible_price_services = []
@@ -245,10 +243,10 @@ def check_panel_provider_services(
     logs_data: list[dict[str, Any]] = []
 
     try:
-        user = get_user_by_apikey_encoded(provider_key, provider.db, connection)
+        user = UsersRepository(connection).get_user_by_apikey_encoded(provider_key, provider.db)
         if not user:
             raise UserNotFoundError("User not found, cannot calculate discount.")
-        discount_service = UserDiscountService(
+        discount_service = UserDiscountRepository(
             panel_id=provider.panel_id,
             panel_db=provider.db,
             user=user,
@@ -328,14 +326,8 @@ def main(
         insert_sync_tasks: bool,
         kafka_producer: Producer,
 ) -> None:
-    db_config = config['db'][0]
-    engine: Engine = get_db_engine(
-        host=db_config['host'],
-        username=db_config['user'],
-        password=db_config['password'],
-        port=db_config['port'] if 'port' in db_config else 3306,
-        database=db_config['database'],
-    )
+    db_config = DBConfigMySQL.model_validate(config['db'][0])
+    engine: Engine = get_db_engine(db_config)
     with engine.connect() as connection:
         active_panels = get_active_panels(connection)
         providers = get_internal_providers_dbs(connection)

@@ -1,0 +1,275 @@
+from decimal import Decimal
+
+import pytest
+
+from components.services.converter import RateConverter
+from components.models.panels import PanelServicesRelation
+from tests.helpers.data import create_service, create_category, save_relation
+
+
+@pytest.fixture
+def category_panel_1(
+        panel__panel_1,
+        connection,
+):
+    return create_category(
+        panel__panel_1.db,
+        connection,
+    )
+
+
+@pytest.fixture
+def category_panel_2(
+        panel__panel_2,
+        connection,
+):
+    return create_category(
+        panel__panel_2.db,
+        connection,
+    )
+
+
+@pytest.fixture
+def service_panel_1_basic(
+        panel__panel_1,
+        connection,
+        connection_postgresql,
+):
+    service = create_service(
+        panel_db=panel__panel_1.db,
+        connection=connection,
+        attributes={
+            'id': 1,
+            'price': Decimal('100.00'),
+            'provider_rate': Decimal('100.00'),
+            'provider_id': None,
+            'provider_service_id': None,
+        }
+    )
+    relation = PanelServicesRelation(
+        id=0,
+        panel_id=panel__panel_1.id,
+        service_id=service.id,
+        parent_panel_id=None,
+        parent_provider_id=None,
+        parent_service_id=None,
+        parent_provider_type=None,
+    )
+    save_relation(
+        relation,
+        connection_postgresql,
+    )
+    return service
+
+
+@pytest.fixture
+def service_panel_2_fixed_rate(
+        service_panel_1_basic,
+        panel__panel_1,
+        panel__panel_1_provider,
+        panel__panel_2,
+        panel_1_as_provider_to_panel_2,
+        connection,
+        connection_postgresql,
+):
+    service = create_service(
+        panel_db=panel__panel_2.db,
+        connection=connection,
+        attributes={
+            'id': 1,
+            'price': Decimal('90.00'),
+            'provider_rate': Decimal('90.00'),  # not updated yet
+            'provider_id': 1,
+            'provider_service_id': '1',
+            'auto_rate': 1,
+            'auto_rate_fixed': Decimal('1'),
+        }
+    )
+    relation = PanelServicesRelation(
+        id=0,
+        panel_id=panel__panel_2.id,
+        service_id=service.id,
+        parent_panel_id=panel__panel_1.id,
+        parent_provider_id=panel__panel_1_provider.provider_id,
+        parent_service_id=service_panel_1_basic.id,
+        parent_provider_type=panel__panel_1_provider.type,
+    )
+    save_relation(
+        relation,
+        connection_postgresql,
+    )
+    return service
+
+
+@pytest.fixture
+def service_panel_2_fixed_rate_to_be_rounded(
+        service_panel_1_basic,
+        panel__panel_1,
+        panel__panel_1_provider,
+        panel__panel_2,
+        panel_1_as_provider_to_panel_2,
+        connection,
+        connection_postgresql,
+):
+    service = create_service(
+        panel_db=panel__panel_2.db,
+        connection=connection,
+        attributes={
+            'id': 1,
+            'price': Decimal('90.00'),
+            'provider_rate': Decimal('90.00'),  # not updated yet
+            'provider_id': 1,
+            'provider_service_id': '1',
+            'auto_rate': 1,
+            'auto_rate_fixed': Decimal('0.0001'),  # service auto rate format is 2, expect round up to 100.01 after sync
+        }
+    )
+    relation = PanelServicesRelation(
+        id=0,
+        panel_id=panel__panel_2.id,
+        service_id=service.id,
+        parent_panel_id=panel__panel_1.id,
+        parent_provider_id=panel__panel_1_provider.provider_id,
+        parent_service_id=service_panel_1_basic.id,
+        parent_provider_type=panel__panel_1_provider.type,
+    )
+    save_relation(
+        relation,
+        connection_postgresql,
+    )
+    return service
+
+
+@pytest.fixture
+def service_panel_2_fixed_and_percent_rate(
+        service_panel_1_basic,
+        panel__panel_1,
+        panel__panel_1_provider,
+        panel__panel_2,
+        panel_1_as_provider_to_panel_2,
+        connection,
+        connection_postgresql,
+):
+    service = create_service(
+        panel_db=panel__panel_2.db,
+        connection=connection,
+        attributes={
+            'id': 1,
+            'price': Decimal('90.00'),
+            'provider_rate': Decimal('90.00'),  # not updated yet
+            'provider_id': 1,
+            'provider_service_id': '1',
+            'auto_rate': 1,
+            'auto_rate_fixed': Decimal('1'),
+            'auto_rate_percent': 10,
+        }
+    )
+    relation = PanelServicesRelation(
+        id=0,
+        panel_id=panel__panel_2.id,
+        service_id=service.id,
+        parent_panel_id=panel__panel_1.id,
+        parent_provider_id=panel__panel_1_provider.provider_id,
+        parent_service_id=service_panel_1_basic.id,
+        parent_provider_type=panel__panel_1_provider.type,
+    )
+    save_relation(
+        relation,
+        connection_postgresql,
+    )
+    return service
+
+
+@pytest.fixture
+def service_panel_2_no_changes(
+        service_panel_1_basic,
+        panel__panel_1,
+        panel__panel_1_provider,
+        panel__panel_2,
+        panel_1_as_provider_to_panel_2,
+        connection,
+        connection_postgresql,
+):
+    service = create_service(
+        panel_db=panel__panel_2.db,
+        connection=connection,
+        attributes={
+            'id': 2,
+            'price': Decimal('110.00'),
+            'provider_rate': service_panel_1_basic.price,
+            'provider_id': 1,
+            'provider_service_id': '1',
+            'auto_rate': 1,
+            'auto_rate_percent': 10,
+            'provider_min': service_panel_1_basic.min,
+            'provider_max': service_panel_1_basic.max,
+            'provider_increment': service_panel_1_basic.increment,
+            'provider_notify': 0,
+        }
+    )
+    relation = PanelServicesRelation(
+        id=0,
+        panel_id=panel__panel_2.id,
+        service_id=service.id,
+        parent_panel_id=panel__panel_1.id,
+        parent_provider_id=panel__panel_1_provider.provider_id,
+        parent_service_id=service_panel_1_basic.id,
+        parent_provider_type=panel__panel_1_provider.type,
+    )
+    save_relation(
+        relation,
+        connection_postgresql,
+    )
+    return service
+
+
+@pytest.fixture
+def service_panel_2_auto_disabled(
+        service_panel_1_basic,
+        panel__panel_1,
+        panel__panel_1_provider,
+        panel__panel_2,
+        panel_1_as_provider_to_panel_2,
+        connection,
+        connection_postgresql,
+):
+    service = create_service(
+        panel_db=panel__panel_2.db,
+        connection=connection,
+        attributes={
+            'id': 3,
+            'price': Decimal('100500.00'),
+            'provider_rate': service_panel_1_basic.price,
+            'provider_id': 1,
+            'provider_service_id': '1',
+            'min': 5,
+            'max': 5,
+            'auto_rate': 0,
+            'auto_min': 0,
+            'auto_max': 0,
+            'auto_increment': 0,
+            'provider_min': service_panel_1_basic.min,
+            'provider_max': service_panel_1_basic.max,
+            'provider_increment': service_panel_1_basic.increment,
+            'provider_notify': 0,
+        }
+    )
+    relation = PanelServicesRelation(
+        id=0,
+        panel_id=panel__panel_2.id,
+        service_id=service.id,
+        parent_panel_id=panel__panel_1.id,
+        parent_provider_id=panel__panel_1_provider.provider_id,
+        parent_service_id=service_panel_1_basic.id,
+        parent_provider_type=panel__panel_1_provider.type,
+    )
+    save_relation(
+        relation,
+        connection_postgresql,
+    )
+    return service
+
+
+@pytest.fixture
+def converter(connection):
+    return RateConverter(connection=connection)

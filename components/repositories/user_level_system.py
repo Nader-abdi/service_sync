@@ -3,10 +3,10 @@ import decimal
 from sqlalchemy import Connection, text
 
 from components.enums import PanelDefaultModules, PanelModulesStatus
-from components.models import UserLevel
+from components.models.panel import UserLevel
 
 
-class UserLevelService:
+class UserLevelRepository:
     panel_id: int
     panel_db: str
 
