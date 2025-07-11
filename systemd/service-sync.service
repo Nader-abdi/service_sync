@@ -1,0 +1,13 @@
+[Unit]
+Description=Python Service Sync CLI: service-sync
+
+[Service]
+Group=www-data
+WorkingDirectory=/var/Projects/services_sync/current
+ExecStart=/var/Projects/services_sync/current/.venv/bin/python service_sync_cli.py --loglevel=INFO sync-services
+KillMode=process
+RestartSec=30
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
