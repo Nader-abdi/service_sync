@@ -1,7 +1,6 @@
 import logging
 from threading import Thread
-from typing import Callable
-from pydantic import BaseModel
+
 from modules.signal_handler import GLOBAL_STOP_EVENT
 
 
