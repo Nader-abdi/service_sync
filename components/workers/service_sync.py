@@ -146,9 +146,9 @@ def run_services_sync_workers() -> None:
         thread.start()
         threads.append(thread)
 
-    observer = ThreadsObserver(threads)
-    observer_thread = threading.Thread(target=observer.run, daemon=True)
-    observer_thread.start()
+    # observer = ThreadsObserver(threads)
+    # observer_thread = threading.Thread(target=observer.run, daemon=True)
+    # observer_thread.start()
 
     for thread in threads:
         thread.join()
