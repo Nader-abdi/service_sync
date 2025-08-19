@@ -1,7 +1,6 @@
 import logging
 from threading import Thread
-
-from modules.signal_handler import GLOBAL_STOP_EVENT
+from components.events import GLOBAL_STOP_EVENT
 
 
 class ThreadsObserver:
