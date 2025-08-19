@@ -1,10 +1,11 @@
 import logging
 from threading import Thread
+
 from components.events import GLOBAL_STOP_EVENT
 
 
 class ThreadsObserver:
-    def __init__(self, threads: dict[str, list[Thread]]) -> None:
+    def __init__(self, threads: list[Thread]) -> None:
         self.threads = threads
         self.daemon = None
         self.watchdog_notification_type = None
@@ -29,7 +30,7 @@ class ThreadsObserver:
         groups_state.append(group_state)
 
         if not group_state and self.journal:
-            self.journal.write(f'Thread or threads from is dead')
+            self.journal.write('Thread or threads from is dead')
 
         if self.daemon and (all(groups_state) or GLOBAL_STOP_EVENT.is_set()):
             self.daemon.notify(self.watchdog_notification_type)
