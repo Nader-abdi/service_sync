@@ -18,7 +18,6 @@ from components.repositories.sync_logs import SyncLogRepository
 from components.repositories.users import UsersRepository
 from components.services.converter import RateConverter
 from components.services.service_sync import ServiceSync
-from components.watchdog import ThreadsObserver
 from config import config
 from config.models import DBConfigMySQL, DBConfigPostgres
 
@@ -145,10 +144,6 @@ def run_services_sync_workers() -> None:
         )
         thread.start()
         threads.append(thread)
-
-    observer = ThreadsObserver(threads)
-    observer_thread = threading.Thread(target=observer.run, daemon=True)
-    observer_thread.start()
 
     for thread in threads:
         thread.join()
