@@ -25,12 +25,11 @@ class ThreadsObserver:
 
     def _observe(self) -> None:
         groups_state = []
-        for group_threads in self.threads:
-            group_state = all([thread.is_alive() for thread in group_threads])
-            groups_state.append(group_state)
+        group_state = all([thread.is_alive() for thread in self.threads])
+        groups_state.append(group_state)
 
-            if not group_state and self.journal:
-                self.journal.write(f'Thread or threads from is dead')
+        if not group_state and self.journal:
+            self.journal.write(f'Thread or threads from is dead')
 
         if self.daemon and (all(groups_state) or GLOBAL_STOP_EVENT.is_set()):
             self.daemon.notify(self.watchdog_notification_type)
