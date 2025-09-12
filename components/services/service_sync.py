@@ -288,7 +288,7 @@ class ServiceSync:
                 skipped_nodes.add(node)
                 continue
 
-            if provider_service.cid is not None:
+            if provider_service.cid:
                 provider_category = self.services_repo.get_category(provider_panel.db, provider_service.cid)
             else:
                 provider_category = None
