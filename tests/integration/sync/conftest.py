@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 import pytest
+from cachetools import LRUCache
 
 from components.services.converter import RateConverter
 from components.models.panels import PanelServicesRelation
@@ -272,4 +273,4 @@ def service_panel_2_auto_disabled(
 
 @pytest.fixture
 def converter(connection):
-    return RateConverter(connection=connection)
+    return RateConverter(connection=connection, cache=LRUCache(maxsize=1))

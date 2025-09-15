@@ -15,7 +15,7 @@ class PanelsRepository:
     def __init__(
             self,
             connection: Connection,
-            cache: Cache | None = None,
+            cache: Cache,
     ):
         self.connection = connection
         self.cache = cache

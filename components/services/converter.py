@@ -14,13 +14,13 @@ cache_lock = threading.Lock()
 
 
 class RateConverter:
-    cache: cachetools.Cache | None
+    cache: cachetools.Cache
     repository: ExchangeRateRepository
 
     def __init__(
             self,
             connection: Connection,
-            cache: cachetools.Cache | None = None,
+            cache: cachetools.Cache,
     ):
         self.repository = ExchangeRateRepository(connection)
         self.cache = cache
