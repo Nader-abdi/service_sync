@@ -2,6 +2,7 @@ from decimal import Decimal
 from unittest.mock import MagicMock
 
 import pytest
+from cachetools import LRUCache
 from sqlalchemy import text
 
 from components.repositories.panels import PanelsRepository
@@ -54,7 +55,7 @@ def test_update_dependent_service(
     )
     sync_service = ServiceSync(
         MagicMock(),
-        PanelsRepository(connection),
+        PanelsRepository(connection, LRUCache(maxsize=100)),
         ServicesRepository(connection),
         UsersRepository(connection),
         SyncLogRepository(connection),

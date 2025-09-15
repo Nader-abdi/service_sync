@@ -32,7 +32,7 @@ def process_panel_service_update_event(
         mysql_engine: Engine,
         postgresql_engine: Engine,
         rates_cache: Cache,
-        panels_cache: Cache | None = None,
+        panels_cache: Cache,
         full_update: bool = False,
 ) -> None:
     """

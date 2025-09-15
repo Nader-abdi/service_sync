@@ -1,5 +1,6 @@
 from decimal import Decimal
 import pytest
+from cachetools import LRUCache
 from sqlalchemy import text
 
 from components.models.panels import PanelServicesRelation
@@ -109,7 +110,7 @@ def test_update_services_in_tree(
     """
 
     tree_repo = PanelServicesRelationsRepository(connection_postgresql)
-    panels_repo = PanelsRepository(connection)
+    panels_repo = PanelsRepository(connection, LRUCache(maxsize=100))
     services_repo = ServicesRepository(connection)
     users_repo = UsersRepository(connection)
     sync_log_repo = SyncLogRepository(connection)

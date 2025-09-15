@@ -3,7 +3,7 @@ from unittest.mock import patch
 import pytest
 from decimal import Decimal
 
-from cachetools import TTLCache
+from cachetools import TTLCache, LRUCache
 
 from components.services.converter import RateConverter
 from tests.helpers.dump import load_dump
@@ -34,7 +34,7 @@ def test_get_and_convert(
         amount,
         expected
 ):
-    converter = RateConverter(connection)
+    converter = RateConverter(connection, LRUCache(maxsize=1))
 
     result = converter.get_and_convert(incoming_currency, result_currency, amount)
 
