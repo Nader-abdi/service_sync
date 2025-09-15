@@ -9,11 +9,12 @@ class ExchangeRateRepository:
 
     def get_last_created_at_for_currencies(self, incoming_currency: str, result_currency: str) -> int:
         query = text("""
-        SELECT MAX(created_at) AS created_at
+        SELECT created_at AS created_at
         FROM exchange_rates
         WHERE currency IN (:incoming_currency, :result_currency)
         GROUP BY created_at
         HAVING COUNT(id) = 2
+        ORDER BY id DESC LIMIT 1;
         """)
         return self.connection.execute(query, {
             'incoming_currency': incoming_currency,
