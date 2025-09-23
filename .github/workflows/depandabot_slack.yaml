@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - name: Trigger external action
-      uses: henrywhitaker3/trigger-external-workflow-action@v1.0.3
+      uses: henrywhitaker3/trigger-external-workflow-action@v1.0.4
       with:
         repo: perfectpanel/github-actions
         event: notify_slack
