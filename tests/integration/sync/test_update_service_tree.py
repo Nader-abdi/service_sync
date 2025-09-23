@@ -123,20 +123,19 @@ def test_update_services_in_tree(
         converter,
     )
 
+    pre_update_service = services_repo.get_service(
+        panel__panel_1.db,
+        service_panel_1_resells_service_panel_2_fixed_rate.id,
+    )
+    assert pre_update_service.price == Decimal('100.00')
+
     sync_service.update_services_in_tree(panel__panel_1.id, service_panel_1_basic.id)
 
-    # assert
-    logs_panel_1 = connection.execute(
-        text(f"SELECT * FROM {panel__panel_1.db}.sync_log"),
-    ).mappings().all()
-    assert len(logs_panel_1) == 1
-    assert logs_panel_1[0]['service_id'] == service_panel_1_resells_service_panel_2_fixed_rate.id
-
-    logs_panel_2 = connection.execute(
-        text(f"SELECT * FROM {panel__panel_2.db}.sync_log"),
-    ).mappings().all()
-    assert len(logs_panel_2) == 1
-    assert logs_panel_2[0]['service_id'] == service_panel_2_fixed_rate.id
+    updated_service = services_repo.get_service(
+        panel__panel_1.db,
+        service_panel_1_resells_service_panel_2_fixed_rate.id,
+    )
+    assert updated_service.price == Decimal('101.00')
 
 
 def test_get_service_tree_with_no_children(

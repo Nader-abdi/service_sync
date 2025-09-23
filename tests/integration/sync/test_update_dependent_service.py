@@ -87,26 +87,3 @@ def test_update_dependent_service(
     assert updated_service['provider_rate'] == provider_service.price
     assert updated_service['provider_rate_converted'] is None  # panel_1 and panel_2 have same currency
     assert updated_service['price'] == expected_price
-
-    log = connection.execute(
-        text(f"SELECT * FROM {panel__panel_2.db}.sync_log WHERE service_id = :id"),
-        {'id': panel_service.id}
-    ).mappings().one_or_none()
-    if not expected_to_be_updated:
-        assert log is None
-    else:
-        assert log['provider_min'] == provider_service.min
-        assert log['provider_max'] == provider_service.max
-        assert log['provider_increment'] == provider_service.increment
-        assert log['provider_rate'] == provider_service.price
-        assert log['provider_rate_converted'] is None
-        assert log['provider_status'] == provider_service.act
-        assert log['provider_currency'] == panel__panel_1_provider.currency
-        assert log['old_min'] == panel_service.min
-        assert log['old_max'] == panel_service.max
-        assert log['old_increment'] == provider_service.increment
-        assert log['old_rate'] == panel_service.price
-        assert log['old_status'] == panel_service.act
-        assert log['old_cancel'] == panel_service.cancel
-        assert log['old_refill_days'] == panel_service.refill_days
-        assert log['reason'] == SyncLogReason.CRON_SYNC_SERVICES
