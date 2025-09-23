@@ -28,7 +28,7 @@ class SyncLogRepository:
             panel_id=panel.id,
             provider_type=provider.type,
             service_id=service.id,
-            panel_settings=PanelLog.model_validate(panel).model_dump_json(by_alias=True),
+            panel_settings=PanelLog.model_validate(panel, from_attributes=True).model_dump_json(),
             provider_settings=provider.model_dump_json(),
             service_attributes_before=service.model_dump_json(),
             service_attributes_after=service_after_update.model_dump_json(),

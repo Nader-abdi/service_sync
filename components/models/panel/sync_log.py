@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from enum import IntEnum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from components.models.panels import Panel
 
@@ -67,3 +67,8 @@ class PanelLog(Panel):
     """
     id: int = Field(alias="panel_id")
     currency_code: str = Field(alias="currency")
+
+    model_config = ConfigDict(
+        validate_by_name=True,
+        serialize_by_alias=True,
+    )
