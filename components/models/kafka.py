@@ -9,7 +9,10 @@ SERVICE_SYNC_GROUP_ID = 'panel-service-updates-consumer'
 
 class KafkaTopics(StrEnum):
     PANEL_SERVICE_UPDATES = 'panel-service-updates'
-    SYNC_DETAILS_LOG = 'sync_details_log'  # MUST be same as ClickHouse table name
+
+    # Kafka connector topics.
+    # Must be named `{ch_table_name}_sink`
+    SYNC_DETAILS_LOG = 'sync_details_log_sink'
 
 
 class PanelServiceUpdateEvent(BaseModel):
