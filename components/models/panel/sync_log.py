@@ -1,7 +1,10 @@
+from datetime import datetime
 from decimal import Decimal
 from enum import IntEnum
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
+
+from components.models.panels import Panel
 
 
 class SyncLogReason(IntEnum):
@@ -43,5 +46,29 @@ class SyncLogToInsert(BaseModel):
     created_at: int
 
 
-class SyncLog(SyncLogToInsert):
-    id: int
+class SyncDetailsLog(BaseModel):
+    panel_id: int
+    provider_type: int
+    service_id: int
+
+    panel_settings: str
+    provider_settings: str
+    service_attributes_before: str
+    service_attributes_after: str
+    provider_service_attributes: str
+
+    reason: SyncLogReason
+    created_at: datetime
+
+
+class PanelLog(Panel):
+    """
+    Panel model for logging with aliased fields. Attributes in logs have names different from the database field names.
+    """
+    id: int = Field(alias="panel_id")
+    currency_code: str = Field(alias="currency")
+
+    model_config = ConfigDict(
+        validate_by_name=True,
+        serialize_by_alias=True,
+    )

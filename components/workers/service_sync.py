@@ -4,13 +4,13 @@ from contextlib import closing
 
 import sqlalchemy.exc
 from cachetools import Cache, LRUCache, TTLCache
-from confluent_kafka import Consumer, Message
+from confluent_kafka import Consumer, Message, Producer
 from sqlalchemy import Engine
 
 from components.db.mysql import get_db_engine
 from components.db.postgresql import get_postgresql_db_engine
 from components.events import GLOBAL_STOP_EVENT, install_signals
-from components.models.message_schema import PanelServiceUpdateEvent
+from components.models.kafka import SERVICE_SYNC_GROUP_ID, KafkaTopics, PanelServiceUpdateEvent
 from components.repositories.panels import PanelsRepository
 from components.repositories.service_relations import PanelServicesRelationsRepository
 from components.repositories.services import ServicesRepository
@@ -22,8 +22,6 @@ from components.watchdog import ThreadsObserver
 from config import config
 from config.models import DBConfigMySQL, DBConfigPostgres
 
-SERVICE_SYNC_TOPIC = 'panel-service-updates'
-SERVICE_SYNC_GROUP_ID = 'panel-service-updates-consumer'
 WORKERS = 1
 
 
@@ -31,6 +29,7 @@ def process_panel_service_update_event(
         event: PanelServiceUpdateEvent,
         mysql_engine: Engine,
         postgresql_engine: Engine,
+        kafka_producer: Producer,
         rates_cache: Cache,
         panels_cache: Cache,
         full_update: bool = False,
@@ -49,7 +48,7 @@ def process_panel_service_update_event(
         services_repo = ServicesRepository(connection)
         users_repo = UsersRepository(connection)
         converter = RateConverter(connection, cache=rates_cache)
-        sync_logs_repo = SyncLogRepository(connection)
+        sync_logs_repo = SyncLogRepository(kafka_producer)
         sync_service = ServiceSync(
             tree_service,
             panels_repo,
@@ -69,6 +68,7 @@ def process_panel_service_update_event(
 def worker(
     mysql_engine: Engine,
     postgresql_engine: Engine,
+    kafka_producer: Producer,
     rates_cache: Cache,
 ) -> None:
     consumer = Consumer(
@@ -80,7 +80,7 @@ def worker(
             "enable.auto.commit": False,
         }
     )
-    consumer.subscribe([SERVICE_SYNC_TOPIC])
+    consumer.subscribe([KafkaTopics.PANEL_SERVICE_UPDATES])
 
     with closing(consumer) as consumer:
         while not GLOBAL_STOP_EVENT.is_set():
@@ -102,6 +102,7 @@ def worker(
                     event,
                     mysql_engine=mysql_engine,
                     postgresql_engine=postgresql_engine,
+                    kafka_producer=kafka_producer,
                     rates_cache=rates_cache,
                     panels_cache=panels_cache,
                 )
@@ -130,6 +131,11 @@ def run_services_sync_workers() -> None:
     mysql_engine = get_db_engine(mysql_config, pool_size=WORKERS)
     pg_config = DBConfigPostgres.model_validate(config['db_postgres'][0])
     postgresql_engine = get_postgresql_db_engine(pg_config, pool_size=WORKERS)
+    kafka_producer = Producer(
+        {
+            "bootstrap.servers": ','.join(config["kafka"]["brokers"]),
+        }
+    )
     rates_cache: Cache = TTLCache(maxsize=1, ttl=60)
 
     logging.info('Starting %s workers', WORKERS)
@@ -140,6 +146,7 @@ def run_services_sync_workers() -> None:
             kwargs={
                 'mysql_engine': mysql_engine,
                 'postgresql_engine': postgresql_engine,
+                'kafka_producer': kafka_producer,
                 'rates_cache': rates_cache,
             },
         )
@@ -152,6 +159,7 @@ def run_services_sync_workers() -> None:
 
     for thread in threads:
         thread.join()
+    kafka_producer.flush()
 
     logging.info('All done threads finished.')
 
@@ -163,6 +171,11 @@ def run_sync_one_service(
 ) -> None:
     mysql_engine = get_db_engine(DBConfigMySQL.model_validate(config['db'][0]))
     postgresql_engine = get_postgresql_db_engine(DBConfigPostgres.model_validate(config['db_postgres'][0]))
+    kafka_producer = Producer(
+        {
+            "bootstrap.servers": ','.join(config["kafka"]["brokers"]),
+        }
+    )
     rates_cache: Cache = TTLCache(maxsize=1, ttl=60)
     panels_cache: Cache = LRUCache(maxsize=100)
     event = PanelServiceUpdateEvent(
@@ -173,7 +186,9 @@ def run_sync_one_service(
         event,
         mysql_engine=mysql_engine,
         postgresql_engine=postgresql_engine,
+        kafka_producer=kafka_producer,
         rates_cache=rates_cache,
         panels_cache=panels_cache,
         full_update=full_update,
     )
+    kafka_producer.flush()
