@@ -29,7 +29,7 @@ def get_internal_providers_dbs(connection: Connection) -> dict[int, InternalProv
         project.db as db,
         project.id as panel_id
     FROM additional_services
-    LEFT JOIN project ON project.site = additional_services.name
+    LEFT JOIN project ON project.id = additional_services.panel_id
     WHERE
         additional_services.type = 1
         AND project.act = 1
