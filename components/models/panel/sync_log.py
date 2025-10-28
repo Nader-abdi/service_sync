@@ -18,6 +18,7 @@ class SyncLogReason(IntEnum):
     FORM_IMPORT_SERVICE = 8
     FORM_CREATE_SERVICE = 9
     FORM_RESTORE_SERVICE = 10
+    PYTHON_SYNC_SERVICES = 11
 
 
 class SyncLogToInsert(BaseModel):

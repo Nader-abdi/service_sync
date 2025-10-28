@@ -234,7 +234,7 @@ class ServiceSync:
                 provider_service,
                 panel_service,
                 panel_service_after_update,
-                SyncLogReason.CRON_SYNC_SERVICES,
+                SyncLogReason.PYTHON_SYNC_SERVICES,
             )
         except Exception as e:
             logging.exception(e)
