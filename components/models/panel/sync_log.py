@@ -1,8 +1,8 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
 from enum import IntEnum
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_serializer
 
 from components.models.panels import Panel
 
@@ -60,6 +60,10 @@ class SyncDetailsLog(BaseModel):
 
     reason: SyncLogReason
     created_at: datetime
+
+    @field_serializer("created_at")
+    def created_at_utc_str(self, value: datetime) -> str:
+        return value.astimezone(timezone.utc).isoformat()
 
 
 class PanelLog(Panel):
