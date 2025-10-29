@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime
 from decimal import Decimal
 from enum import IntEnum
 
@@ -63,7 +63,7 @@ class SyncDetailsLog(BaseModel):
 
     @field_serializer("created_at")
     def created_at_utc_str(self, value: datetime) -> str:
-        return value.astimezone(timezone.utc).isoformat()
+        return value.strftime("%Y-%m-%d %H:%M:%S.%f")
 
 
 class PanelLog(Panel):
