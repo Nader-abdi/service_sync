@@ -63,7 +63,7 @@ class SyncDetailsLog(BaseModel):
 
     @field_serializer("created_at")
     def created_at_utc_str(self, value: datetime) -> str:
-        return value.strftime("%Y-%m-%d %H:%M:%S.%f")
+        return value.strftime("%Y-%m-%d %H:%M:%S")
 
 
 class PanelLog(Panel):
