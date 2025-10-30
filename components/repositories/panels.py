@@ -4,7 +4,7 @@ from cachetools import Cache, cachedmethod
 from cachetools.keys import methodkey
 from sqlalchemy import Connection, text
 
-from components.models.panels import AdditionalServices, Panel
+from components.models.panels import AdditionalServices, Panel, ProjectStatus
 
 
 class PanelsRepository:
@@ -30,6 +30,10 @@ class PanelsRepository:
             {'panel_id': panel_id},
         ).mappings().one()
         return Panel.model_validate(result)
+
+    @staticmethod
+    def is_panel_active(panel: Panel) -> bool:
+        return panel.db != "" and (panel.act not in (ProjectStatus.ARCHIVED, ProjectStatus.REMOVED, ProjectStatus.TERMINATED))
 
     @cachedmethod(lambda self: self.cache, key=partial(methodkey, method='get_provider'))
     def get_provider(self, provider_id: int) -> AdditionalServices:
