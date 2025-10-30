@@ -4,6 +4,17 @@ from enum import IntEnum
 from pydantic import BaseModel, ConfigDict
 
 
+class ProjectStatus(IntEnum):
+    FROZEN = 0
+    ACTIVE = 1
+    TERMINATED = 2
+    PENDING = 3
+    CANCELED = 4
+    ARCHIVED = 5
+    REMOVED = 6
+    SUSPENDED = 7
+
+
 class InternalProviderInfo(BaseModel):
     provider_id: int
     panel_id: int
@@ -13,6 +24,7 @@ class InternalProviderInfo(BaseModel):
 class Panel(BaseModel):
     id: int
     db: str
+    act: ProjectStatus
     site: str
     service_auto_rate_format: int
     currency_code: str

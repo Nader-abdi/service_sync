@@ -48,12 +48,13 @@ def get_internal_providers_dbs(connection: Connection) -> dict[int, InternalProv
 
 
 def get_active_panels(connection: Connection) -> list[Panel]:
-    query = "SELECT id, db, service_auto_rate_format, site, currency_code FROM project where act = 1 and db <> '';"
+    query = "SELECT id, db, act, service_auto_rate_format, site, currency_code FROM project where act = 1 and db <> '';"
     result = connection.execute(text(query)).mappings().all()
     return [
         Panel(
             id=row['id'],
             db=row['db'],
+            act=row['act'],
             site=row['site'],
             service_auto_rate_format=row['service_auto_rate_format'],
             currency_code=row['currency_code'],

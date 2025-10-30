@@ -267,6 +267,15 @@ class ServiceSync:
                 continue
 
             panel = self.panels_repo.get_panel(node.relation.panel_id)
+            if not self.panels_repo.is_panel_active(panel):
+                logging.info(
+                    "Skipping child services of service %s in panel %s: panel is not active",
+                    node.relation.service_id,
+                    panel.site,
+                )
+                skipped_nodes.add(node)
+                continue
+
             panel_service = self.services_repo.get_service(panel.db, node.relation.service_id)
 
             if (
