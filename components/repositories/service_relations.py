@@ -64,5 +64,7 @@ class PanelServicesRelationsRepository:
         :return: Root ServiceNode of the tree with all children attached.
         """
         rows = self.get_service_tree_rows(panel_id, service_id)
+        if not rows:
+            raise ValueError(f"Service tree not found for ({panel_id=}, {service_id=})")
         tree = ServiceTree(rows)
         return tree
