@@ -107,6 +107,7 @@ def worker(
                     panels_cache=panels_cache,
                 )
                 consumer.commit()
+                kafka_producer.flush()
             except sqlalchemy.exc.OperationalError as e:
                 # rollback to the last committed offset
                 logging.exception(e)
