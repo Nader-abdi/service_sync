@@ -22,7 +22,7 @@ from components.watchdog import ThreadsObserver
 from config import config
 from config.models import DBConfigMySQL, DBConfigPostgres
 
-WORKERS = 2
+WORKERS = 4
 
 
 def process_panel_service_update_event(
