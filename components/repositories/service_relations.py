@@ -35,6 +35,10 @@ FOR UPDATE;
 """
 
 
+class ServiceTreeNotFound(ValueError):
+    pass
+
+
 class PanelServicesRelationsRepository:
     def __init__(self, connection: Connection):
         self.connection = connection
@@ -65,6 +69,6 @@ class PanelServicesRelationsRepository:
         """
         rows = self.get_service_tree_rows(panel_id, service_id)
         if not rows:
-            raise ValueError(f"Service tree not found for ({panel_id=}, {service_id=})")
+            raise ServiceTreeNotFound(f"Service tree not found for ({panel_id=}, {service_id=})")
         tree = ServiceTree(rows)
         return tree

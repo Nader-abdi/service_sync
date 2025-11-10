@@ -11,7 +11,7 @@ from components.models.panels import AdditionalServices, Panel
 from components.models.service_relations_tree import ServiceNode
 from components.repositories.discounts import UserDiscountRepository
 from components.repositories.panels import PanelsRepository
-from components.repositories.service_relations import PanelServicesRelationsRepository
+from components.repositories.service_relations import PanelServicesRelationsRepository, ServiceTreeNotFound
 from components.repositories.services import ServicesRepository
 from components.repositories.sync_logs import SyncLogRepository
 from components.repositories.users import UsersRepository
@@ -253,7 +253,17 @@ class ServiceSync:
 
         skipped_nodes: set[ServiceNode] = set()
 
-        tree = self.tree_repo.get_service_tree(root_panel_id, root_service_id)
+        try:
+            tree = self.tree_repo.get_service_tree(root_panel_id, root_service_id)
+        except ServiceTreeNotFound as e:
+            root_panel = self.panels_repo.get_panel(root_panel_id)
+            root_service = self.services_repo.get_service(root_panel.db, root_service_id)
+            if not root_service.deleted:
+                raise e
+            else:
+                logging.warning(f"Attempt to sync children of deleted service, skipping task: {e}")
+                return
+
         logging.info(f'Tree:\n{tree}')
         for node in tree:
             if node is tree.root:
