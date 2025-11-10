@@ -3,6 +3,7 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import Connection
+from sqlalchemy.exc import NoResultFound
 
 from components.models.panel import Category, Service, User
 from components.models.panel.service import ServiceCancelType, ServiceProviderNotify, ServiceRefillType
@@ -286,7 +287,12 @@ class ServiceSync:
                 skipped_nodes.add(node)
                 continue
 
-            panel_service = self.services_repo.get_service(panel.db, node.relation.service_id)
+            try:
+                panel_service = self.services_repo.get_service(panel.db, node.relation.service_id)
+            except NoResultFound:
+                logging.error("Service is not found in panel's database: %s", node)
+                skipped_nodes.add(node)
+                continue
 
             if (
                 node.relation.parent_panel_id is None
