@@ -43,26 +43,23 @@ def process_panel_service_update_event(
         mysql_engine.connect() as connection,
         postgresql_engine.connect() as pg_connection,
     ):
-        tree_service = PanelServicesRelationsRepository(pg_connection)
+        tree_repo = PanelServicesRelationsRepository(pg_connection)
         panels_repo = PanelsRepository(connection, panels_cache)
         services_repo = ServicesRepository(connection)
         users_repo = UsersRepository(connection)
         converter = RateConverter(connection, cache=rates_cache)
         sync_logs_repo = SyncLogRepository(kafka_producer)
         sync_service = ServiceSync(
-            tree_service,
+            tree_repo,
             panels_repo,
             services_repo,
             users_repo,
             sync_logs_repo,
             converter,
         )
+
         with connection.begin():
-            sync_service.update_services_in_tree(
-                event.panel_id,
-                event.service_id,
-                full_update=full_update,
-            )
+            sync_service.process_update_service_event(event, full_update=full_update)
 
 
 def worker(

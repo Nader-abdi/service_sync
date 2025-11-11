@@ -57,3 +57,19 @@ class PanelsRepository:
         query = "SELECT login_hash, provider_id FROM user_services where panel_id = :panel_id"
         raw_results = self.connection.execute(text(query), {"panel_id": panel_id}).mappings().all()
         return {raw_result["provider_id"]: raw_result["login_hash"] for raw_result in raw_results}
+
+    def get_panels_by_provider_user_id(self, provider_id: int, user_id: int) -> list[Panel]:
+        user_panel_query = """
+        SELECT project.* FROM
+            project
+            LEFT JOIN user_services ON project.id = user_services.panel_id
+        WHERE user_services.provider_user_id = :user_id AND user_services.provider_id = :provider_id
+        """
+        result = self.connection.execute(
+            text(user_panel_query),
+            {
+                "provider_id": provider_id,
+                "user_id": user_id,
+            }
+        ).mappings().all()
+        return [Panel.model_validate(row) for row in result]

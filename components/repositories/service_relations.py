@@ -1,7 +1,7 @@
 
 from sqlalchemy import Connection, text
 
-from components.models.panels import PanelServicesRelationDepth
+from components.models.panels import PanelServicesRelation, PanelServicesRelationDepth
 from components.models.service_relations_tree import ServiceTree
 
 TREE_QUERY = """
@@ -72,3 +72,18 @@ class PanelServicesRelationsRepository:
             raise ServiceTreeNotFound(f"Service tree not found for ({panel_id=}, {service_id=})")
         tree = ServiceTree(rows)
         return tree
+
+    def get_all_user_provider_relations(
+            self,
+            user_panel_ids: list[int],
+            provider_panel_id: int,
+    ) -> list[PanelServicesRelation]:
+        query = """
+        SELECT * FROM panel_services_relations WHERE panel_id = ANY(:panel_ids) AND parent_panel_id = :provider_panel_id
+        """
+        rows = self.connection.execute(
+            text(query),
+            {"panel_ids": user_panel_ids, "provider_panel_id": provider_panel_id},
+        ).mappings().all()
+
+        return [PanelServicesRelation.model_validate(row) for row in rows]
