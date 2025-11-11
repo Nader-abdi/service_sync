@@ -2,7 +2,6 @@ import logging
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import Connection
 from sqlalchemy.exc import NoResultFound
 
 from components.models.kafka import PanelServiceUpdateEvent
@@ -22,8 +21,6 @@ from components.services.service_price_calculator import ServicePriceCalculator
 
 
 class ServiceSync:
-    connection: Connection
-
     def __init__(
         self,
         tree_repo: PanelServicesRelationsRepository,
