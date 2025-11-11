@@ -79,7 +79,9 @@ class PanelServicesRelationsRepository:
             provider_panel_id: int,
     ) -> list[PanelServicesRelation]:
         query = """
-        SELECT * FROM panel_services_relations WHERE panel_id = ANY(:panel_ids) AND parent_panel_id = :provider_panel_id
+        SELECT * FROM panel_services_relations 
+        WHERE panel_id = ANY(:panel_ids) AND parent_panel_id = :provider_panel_id
+        ORDER BY panel_id, service_id
         """
         rows = self.connection.execute(
             text(query),
