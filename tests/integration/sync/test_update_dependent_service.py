@@ -10,7 +10,6 @@ from components.repositories.services import ServicesRepository
 from components.repositories.sync_logs import SyncLogRepository
 from components.services.converter import RateConverter
 from components.models.panel import Service, Category
-from components.models.panel.sync_log import SyncLogReason
 from components.models.panels import AdditionalServices
 from components.services.service_sync import ServiceSync
 from components.service_sync_checker.services_data_sync_checker import get_panel_users_key

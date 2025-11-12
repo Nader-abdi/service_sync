@@ -1,6 +1,6 @@
 from enum import StrEnum
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from components.enums import ServiceSyncType
 
@@ -17,5 +17,16 @@ class KafkaTopics(StrEnum):
 
 class PanelServiceUpdateEvent(BaseModel):
     panel_id: int
-    service_id: int
-    type: ServiceSyncType = ServiceSyncType.EDIT_SERVICE
+    provider_id: int | None = Field(
+        default=None,
+        description="provider_id of panel with panel_id which initiated sync. Corresponds to panel_id",
+    )
+    service_id: int = Field(
+        default=0,
+        description="Use non-zero service_id to sync specific service. When 0, all services used by user_id are synced.",
+    )
+    user_id: int | None = Field(
+        default=None,
+        description="Use non-zero value to sync all services used by user_id. When 0, specific service_id must be specified.",
+    )
+    type: ServiceSyncType | int = ServiceSyncType.EDIT_SERVICE

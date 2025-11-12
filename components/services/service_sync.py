@@ -2,14 +2,14 @@ import logging
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import Connection
 from sqlalchemy.exc import NoResultFound
 
+from components.models.kafka import PanelServiceUpdateEvent
 from components.models.panel import Category, Service, User
 from components.models.panel.service import ServiceCancelType, ServiceProviderNotify, ServiceRefillType
 from components.models.panel.sync_log import SyncLogReason
 from components.models.panels import AdditionalServices, Panel
-from components.models.service_relations_tree import ServiceNode
+from components.models.service_relations_tree import ServiceNode, ServiceTree
 from components.repositories.discounts import UserDiscountRepository
 from components.repositories.panels import PanelsRepository
 from components.repositories.service_relations import PanelServicesRelationsRepository, ServiceTreeNotFound
@@ -21,8 +21,6 @@ from components.services.service_price_calculator import ServicePriceCalculator
 
 
 class ServiceSync:
-    connection: Connection
-
     def __init__(
         self,
         tree_repo: PanelServicesRelationsRepository,
@@ -243,27 +241,17 @@ class ServiceSync:
 
     def update_services_in_tree(
             self,
-            root_panel_id: int,
-            root_service_id: int,
+            tree: ServiceTree,
             full_update: bool = False,
     ) -> None:
         """
         Propagate root service state to all dependent services in the tree.
         """
-        logging.info(f'Updating services in tree for panel {root_panel_id}, service {root_service_id}')
+        logging.info(
+            f'Updating services in tree for panel {tree.root.relation.panel_id}, service {tree.root.relation.service_id}'
+        )
 
         skipped_nodes: set[ServiceNode] = set()
-
-        try:
-            tree = self.tree_repo.get_service_tree(root_panel_id, root_service_id)
-        except ServiceTreeNotFound as e:
-            root_panel = self.panels_repo.get_panel(root_panel_id)
-            root_service = self.services_repo.get_service(root_panel.db, root_service_id)
-            if not root_service.deleted:
-                raise e
-            else:
-                logging.warning(f"Attempt to sync children of deleted service, skipping task: {e}")
-                return
 
         logging.info(f'Tree:\n{tree}')
         for node in tree:
@@ -349,3 +337,42 @@ class ServiceSync:
                 continue
             else:
                 logging.info('Updated service %s in panel %s', panel_service.id, panel.site)
+
+    def process_update_service_event(self, event: PanelServiceUpdateEvent, full_update: bool = False) -> None:
+        try:
+            if event.service_id:
+                # select single tree for specific service
+                trees = [self.tree_repo.get_service_tree(event.panel_id, event.service_id)]
+
+            elif event.user_id and event.provider_id:
+                # select all trees for services which user_id buys from provider_id
+                # user_id can be associated with multiple buying panels if they share same apikey!
+                user_panels = self.panels_repo.get_panels_by_provider_user_id(event.provider_id, event.user_id)
+                user_panels_to_provider_relations = self.tree_repo.get_all_user_provider_relations(
+                    [panel.id for panel in user_panels],
+                    event.panel_id,
+                )
+
+                trees = []
+                for relation in user_panels_to_provider_relations:
+                    if not relation.parent_service_id:
+                        raise ValueError("Value NULL for parent_service_id is unexpected at this place.")
+                    tree = self.tree_repo.get_service_tree(event.panel_id, relation.parent_service_id)
+                    trees.append(tree)
+            else:
+                raise ValueError("Either service_id or user_id and provider_id must be set for sync to run.")
+
+        except ServiceTreeNotFound as e:
+            root_panel = self.panels_repo.get_panel(event.panel_id)
+            root_service = self.services_repo.get_service(root_panel.db, event.service_id)
+            if not root_service.deleted:
+                raise e
+            else:
+                logging.warning(f"Attempt to sync children of deleted service, skipping task: {e}")
+                return
+
+        for tree in trees:
+            self.update_services_in_tree(
+                tree=tree,
+                full_update=full_update,
+            )
