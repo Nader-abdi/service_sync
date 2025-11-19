@@ -328,13 +328,11 @@ def main(
         kafka_producer: Producer,
 ) -> None:
     db_config = DBConfigMySQL.model_validate(config['db'][0])
-    engine: Engine = get_db_engine(db_config).execution_options(isolation_level="AUTOCOMMIT")
+    engine: Engine = get_db_engine(db_config)
     with engine.connect() as connection:
         active_panels = get_active_panels(connection)
         providers = get_internal_providers_dbs(connection)
-
-    for panel in active_panels:
-        with engine.connect() as connection:
+        for panel in active_panels:
             check_panel_services(
                 connection,
                 kafka_producer,
