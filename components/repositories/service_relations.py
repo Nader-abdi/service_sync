@@ -1,4 +1,3 @@
-
 from sqlalchemy import Connection, text
 
 from components.models.panels import PanelServicesRelation, PanelServicesRelationDepth
@@ -11,6 +10,7 @@ WITH RECURSIVE services_tree AS (
         id,
         panel_id,
         service_id,
+        ARRAY[id] AS visited_ids, -- Save visited ids to avoid cycles
         0 AS depth -- Root level starts at depth 0
     FROM panel_services_relations
     WHERE panel_id = :panel_id AND service_id = :service_id
@@ -22,10 +22,12 @@ WITH RECURSIVE services_tree AS (
         psr.id,
         psr.panel_id,
         psr.service_id,
+        st.visited_ids || psr.id AS visited_ids,
         st.depth + 1 AS depth -- Increment depth for each level
     FROM panel_services_relations psr
     INNER JOIN services_tree st
     ON psr.parent_panel_id = st.panel_id AND psr.parent_service_id = st.service_id
+    WHERE NOT psr.id = ANY(st.visited_ids)
 )
 SELECT panel_services_relations.*, st.depth
 FROM panel_services_relations
