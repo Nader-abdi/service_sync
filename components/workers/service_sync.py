@@ -2,7 +2,6 @@ import logging
 import threading
 from contextlib import closing
 
-import sqlalchemy.exc
 from cachetools import Cache, LRUCache, TTLCache
 from confluent_kafka import Consumer, Message, Producer
 from sqlalchemy import Engine
@@ -105,15 +104,6 @@ def worker(
                 )
                 consumer.commit()
                 kafka_producer.flush()
-            except sqlalchemy.exc.OperationalError as e:
-                # rollback to the last committed offset
-                logging.exception(e)
-                topic_partitions = consumer.assignment()
-                committed_offsets = consumer.committed(topic_partitions)
-                for tp in committed_offsets:
-                    logging.info(f"Topic: {tp.topic}, Partition: {tp.partition}, Offset: {tp.offset}")
-                    consumer.seek(tp)
-                continue
             except Exception as e:
                 # log the exception and commit the message to avoid infinite loop
                 logging.exception(e)
