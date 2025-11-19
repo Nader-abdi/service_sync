@@ -30,7 +30,8 @@ WITH RECURSIVE services_tree AS (
 SELECT panel_services_relations.*, st.depth
 FROM panel_services_relations
 INNER JOIN services_tree st
-ON panel_services_relations.id = st.id;
+ON panel_services_relations.id = st.id
+FOR UPDATE;
 """
 
 
