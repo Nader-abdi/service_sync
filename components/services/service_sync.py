@@ -143,7 +143,6 @@ class ServiceSync:
             "increment": provider_service.increment,
             "refill_days": provider_service.refill_days,
             "cancel": provider_service.cancel,
-            "act": provider_service_status,
         }
 
         if panel_service.auto_min == 1:
