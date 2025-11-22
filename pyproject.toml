@@ -15,7 +15,7 @@ dependencies = [
     "confluent-kafka",
     "pp-python-libs @ git+https://github.com/perfectpanel/pp_python_libs.git@v0.3.2",
     "cachetools>=6.1.0",
-    "psycopg>=3.2.9",
+    "psycopg[binary]>=3.2.9",
 ]
 
 [tool.pytest.ini_options]
