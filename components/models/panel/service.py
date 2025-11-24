@@ -29,6 +29,8 @@ class BaseService(BaseModel):
     min: int
     max: int
     act: int
+    auto_status: int
+    deleted: bool
 
 
 class Service(BaseService):
@@ -37,9 +39,7 @@ class Service(BaseService):
     refill_days: int | None
     refill_type: ServiceRefillType
     cancel: ServiceCancelType
-    deleted: bool
 
-    provider_id: int | None
     provider_service_id: str | None
     provider_min: int | None
     provider_max: int | None
@@ -50,7 +50,6 @@ class Service(BaseService):
     auto_rate: int | None
     auto_rate_fixed: decimal.Decimal | None
     auto_rate_percent: int | None
-    auto_status: int | None
     auto_min: int | None
     auto_max: int | None
     auto_increment: int | None

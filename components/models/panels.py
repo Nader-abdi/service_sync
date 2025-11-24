@@ -19,6 +19,7 @@ class InternalProviderInfo(BaseModel):
     provider_id: int
     panel_id: int
     db: str
+    service_auto_status: int | None = 0
 
 
 class Panel(BaseModel):
