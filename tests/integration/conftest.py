@@ -15,7 +15,7 @@ from tests.helpers.data import (
     create_service,
     create_user,
     connect_panel_as_provider,
-    create_internal_provider,
+    create_internal_provider, create_category,
 )
 from tests.helpers.dump import load_dump, load_dump_postgresql
 
@@ -217,6 +217,14 @@ def panel_1_services(panel__panel_1, panel__panel_1_provider, connection):
             'provider_id': 1,
             'provider_service_id': '1',
             'auto_rate': 0,
+        }
+    )
+    create_category(
+        panel_db=panel__panel_1.db,
+        connection=connection,
+        attributes={
+            'id': 1,
+            'act': 1,
         }
     )
 

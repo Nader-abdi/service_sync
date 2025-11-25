@@ -11,11 +11,13 @@ from sqlalchemy import Connection, Engine, RowMapping, text
 from components.db.mysql import get_db_engine
 from components.enums import ServiceSyncType
 from components.models.helpers import DependentService, DependentServiceChecked
+from components.models.panel import Category
 from components.models.panel.service import BaseService
 from components.models.panels import InternalProviderInfo, Panel
 from components.repositories.discounts import UserDiscountRepository, UserNotFoundError
 from components.repositories.users import UsersRepository
 from components.services.service_price_calculator import ServicePriceCalculator
+from components.services.service_sync import ServiceSync
 from config import config
 from config.models import DBConfigMySQL
 
@@ -26,6 +28,7 @@ def get_internal_providers_dbs(connection: Connection) -> dict[int, InternalProv
     query = """
     SELECT
         additional_services.provider_id as provider_id,
+        additional_services.service_auto_status as service_auto_status,
         project.db as db,
         project.id as panel_id
     FROM additional_services
@@ -42,6 +45,7 @@ def get_internal_providers_dbs(connection: Connection) -> dict[int, InternalProv
             provider_id=row['provider_id'],
             panel_id=row['panel_id'],
             db=row['db'],
+            service_auto_status=row['service_auto_status'],
         )
 
     return result
@@ -107,6 +111,8 @@ def get_provider_services(
             panel_services.max AS panel_max,
             panel_services.act AS panel_act,
             panel_services.price AS panel_price,
+            panel_services.auto_status AS panel_auto_status,
+            panel_services.deleted AS panel_deleted,
 
             provider_services.id AS provider_service_id,
             provider_services.provider_id AS provider_provider_id,
@@ -114,10 +120,16 @@ def get_provider_services(
             provider_services.min AS provider_min,
             provider_services.max AS provider_max,
             provider_services.act AS provider_act,
-            provider_services.price AS provider_price
+            provider_services.price AS provider_price,
+            provider_services.auto_status AS provider_auto_status,
+            provider_services.deleted AS provider_deleted,
+
+            provider_category.id AS provider_category_id,
+            provider_category.act AS provider_category_act
 
         FROM {panel.db}.services AS panel_services
         LEFT JOIN {provider.db}.services provider_services ON provider_services.id = panel_services.provider_service_id
+        LEFT JOIN {provider.db}.category provider_category ON provider_services.cid = provider_category.id
         WHERE
             panel_services.provider_id = :provider_id
             AND panel_services.auto_rate = 1
@@ -136,6 +148,8 @@ def get_provider_services(
                 min=row['panel_min'],
                 max=row['panel_max'],
                 act=row['panel_act'],
+                auto_status=row['panel_auto_status'],
+                deleted=row['panel_deleted'],
             ),
             provider_service=BaseService(
                 id=row['provider_service_id'],
@@ -145,7 +159,13 @@ def get_provider_services(
                 min=row['provider_min'],
                 max=row['provider_max'],
                 act=row['provider_act'],
-            )
+                auto_status=row['provider_auto_status'],
+                deleted=row['provider_deleted'],
+            ),
+            provider_category=Category(
+                id=row['provider_category_id'],
+                act=row['provider_category_act'],
+            ) if row['provider_category_id'] else None,
         ) for row in rows
     ]
     return services
@@ -165,6 +185,7 @@ def validate_dependent_price(
 
 
 def select_incompatible_price_services(
+        provider: InternalProviderInfo,
         discount_service: UserDiscountRepository,
         dependent_services: list[DependentService],
 ) -> list[DependentServiceChecked]:
@@ -185,11 +206,18 @@ def select_incompatible_price_services(
                 expected_provider_rate,
                 pair.panel_service.provider_rate,
             )
-            if not is_valid:
+            is_act_valid = pair.panel_service.act == ServiceSync.resolve_service_status(
+                provider,
+                pair.provider_service,
+                pair.provider_category,
+                pair.panel_service,
+            )
+            if not (is_valid and is_act_valid):
                 incompatible_price_services.append(
                     DependentServiceChecked(
                         panel_service=pair.panel_service,
                         provider_service=pair.provider_service,
+                        provider_category=pair.provider_category,
                         provider_rate_counted=expected_provider_rate,
                         additional_data=pydantic_core.to_json({
                             'custom_rate_price': custom_rate.price if custom_rate else None,
@@ -268,6 +296,7 @@ def check_panel_provider_services(
     )
 
     incompatible_services: list[DependentServiceChecked] = select_incompatible_price_services(
+        provider,
         discount_service,
         services,
     )

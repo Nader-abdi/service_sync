@@ -17,13 +17,14 @@ from components.repositories.users import UsersRepository
 
 
 @pytest.mark.parametrize(
-    'provider_service_fixture, provider_category_fixture, panel_service_fixture, expected_price, expected_to_be_updated',
+    'provider_service_fixture, provider_category_fixture, panel_service_fixture, expected_price, expected_act, expected_to_be_updated',
     [
-        ('service_panel_1_basic', 'category_panel_1', 'service_panel_2_fixed_rate', Decimal('101'), True),
-        ('service_panel_1_basic', 'category_panel_1', 'service_panel_2_fixed_and_percent_rate', Decimal('111'), True),
-        ('service_panel_1_basic', 'category_panel_1', 'service_panel_2_fixed_rate_to_be_rounded', Decimal('100.01'), True),
-        ('service_panel_1_basic', 'category_panel_1', 'service_panel_2_no_changes', Decimal('110'), False),
-        ('service_panel_1_basic', 'category_panel_1', 'service_panel_2_auto_disabled', Decimal('100500'), False),
+        ('service_panel_1_basic', 'category_panel_1', 'service_panel_2_fixed_rate', Decimal('101'), 1, True),
+        ('service_panel_1_basic', 'category_panel_1', 'service_panel_2_fixed_and_percent_rate', Decimal('111'), 1, True),
+        ('service_panel_1_basic', 'category_panel_1', 'service_panel_2_fixed_rate_to_be_rounded', Decimal('100.01'), 1, True),
+        ('service_panel_1_basic', 'category_panel_1', 'service_panel_2_no_changes', Decimal('110'), 1, False),
+        ('service_panel_1_basic', 'category_panel_1', 'service_panel_2_auto_disabled', Decimal('100500'), 1, False),
+        ('service_panel_1_basic', 'category_panel_1', 'service_panel_2_auto_status_disabled', Decimal('101'), 0, True)
     ],
 )
 def test_update_dependent_service(
@@ -31,6 +32,7 @@ def test_update_dependent_service(
         provider_service_fixture: Service,
         panel_service_fixture: Service,
         expected_price: Decimal,
+        expected_act: bool,
         expected_to_be_updated: bool,
         request,
 
@@ -86,3 +88,4 @@ def test_update_dependent_service(
     assert updated_service['provider_rate'] == provider_service.price
     assert updated_service['provider_rate_converted'] is None  # panel_1 and panel_2 have same currency
     assert updated_service['price'] == expected_price
+    assert updated_service['act'] == expected_act

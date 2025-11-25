@@ -6,9 +6,9 @@ from sqlalchemy.exc import NoResultFound
 
 from components.models.kafka import PanelServiceUpdateEvent
 from components.models.panel import Category, Service, User
-from components.models.panel.service import ServiceCancelType, ServiceProviderNotify, ServiceRefillType
+from components.models.panel.service import BaseService, ServiceCancelType, ServiceProviderNotify, ServiceRefillType
 from components.models.panel.sync_log import SyncLogReason
-from components.models.panels import AdditionalServices, Panel
+from components.models.panels import AdditionalServices, InternalProviderInfo, Panel
 from components.models.service_relations_tree import ServiceNode, ServiceTree
 from components.repositories.discounts import UserDiscountRepository
 from components.repositories.panels import PanelsRepository
@@ -52,13 +52,27 @@ class ServiceSync:
 
     @staticmethod
     def get_provider_service_status(
-            service: Service,
+            service: BaseService,
             category: Category | None = None,
     ) -> bool:
         if (category is not None and category.act == 0) or service.deleted:
             status = False
         else:
             status = bool(service.act)
+        return status
+
+    @classmethod
+    def resolve_service_status(
+            cls,
+            provider: AdditionalServices | InternalProviderInfo,
+            provider_service: BaseService,
+            provider_category: Category | None,
+            panel_service: BaseService,
+    ) -> int:
+        if provider.service_auto_status == 1 and panel_service.auto_status == 1:
+            status = int(cls.get_provider_service_status(provider_service, provider_category))
+        else:
+            status = panel_service.act
         return status
 
     @classmethod
@@ -90,10 +104,7 @@ class ServiceSync:
         else:
             rate = service.price
 
-        if provider.service_auto_status == 1 and service.auto_status == 1:
-            status = int(cls.get_provider_service_status(provider_service, provider_category))
-        else:
-            status = service.act
+        status = cls.resolve_service_status(provider, provider_service, provider_category, service)
 
         if (
             service.provider_min == provider_service.min
@@ -143,7 +154,6 @@ class ServiceSync:
             "increment": provider_service.increment,
             "refill_days": provider_service.refill_days,
             "cancel": provider_service.cancel,
-            "act": provider_service_status,
         }
 
         if panel_service.auto_min == 1:
@@ -160,8 +170,11 @@ class ServiceSync:
 
         if provider_service.cancel == ServiceCancelType.OFF:
             update_fields["cancel"] = provider_service.cancel
-        if provider.service_auto_status == 1 and panel_service.auto_status == 1:
-            update_fields["act"] = provider_service.act
+
+        act = self.resolve_service_status(provider, provider_service, provider_category, panel_service)
+        if act != panel_service.act:
+            update_fields["act"] = act
+
         if provider.service_auto_rate == 1 and panel_service.auto_rate:
             price = ServicePriceCalculator.calculate_auto_price(
                 provider_rate_converted,
