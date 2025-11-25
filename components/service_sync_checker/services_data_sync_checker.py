@@ -225,6 +225,9 @@ def select_incompatible_price_services(
                             'user_discount': user_discount,
                             'user_level_discount': user_level_discount,
                             'provider_service_price': pair.provider_service.price,
+                            'panel_act': pair.panel_service.act,
+                            'panel_auto_status': pair.panel_service.auto_status,
+                            'provider_act': pair.provider_service.act,
                         }),
                     )
                 )
