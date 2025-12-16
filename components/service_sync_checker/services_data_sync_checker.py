@@ -234,6 +234,8 @@ def select_incompatible_price_services(
                             'panel_act': pair.panel_service.act,
                             'panel_auto_status': pair.panel_service.auto_status,
                             'provider_act': pair.provider_service.act,
+                            'provider_service_hidden_for_users': pair.provider_service.hidden_for_users,
+                            'user_allow_hidden_services': user.allow_hidden_services,
                         }),
                     )
                 )
