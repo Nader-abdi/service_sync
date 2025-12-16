@@ -10,26 +10,30 @@ from components.repositories.services import ServicesRepository
 from components.repositories.sync_logs import SyncLogRepository
 from components.services.converter import RateConverter
 from components.models.panel import Service, Category
-from components.models.panels import AdditionalServices
+from components.models.panels import AdditionalServices, Panel
 from components.services.service_sync import ServiceSync
 from components.service_sync_checker.services_data_sync_checker import get_panel_users_key
 from components.repositories.users import UsersRepository
 
 
 @pytest.mark.parametrize(
-    'provider_service_fixture, provider_category_fixture, panel_service_fixture, expected_price, expected_act, expected_to_be_updated',
+    'provider_service_fixture, provider_category_fixture, user_panel_fixture, panel_service_fixture, expected_price, expected_act, expected_to_be_updated',
     [
-        ('service_panel_1_basic', 'category_panel_1', 'service_panel_2_fixed_rate', Decimal('101'), 1, True),
-        ('service_panel_1_basic', 'category_panel_1', 'service_panel_2_fixed_and_percent_rate', Decimal('111'), 1, True),
-        ('service_panel_1_basic', 'category_panel_1', 'service_panel_2_fixed_rate_to_be_rounded', Decimal('100.01'), 1, True),
-        ('service_panel_1_basic', 'category_panel_1', 'service_panel_2_no_changes', Decimal('110'), 1, False),
-        ('service_panel_1_basic', 'category_panel_1', 'service_panel_2_auto_disabled', Decimal('100500'), 1, False),
-        ('service_panel_1_basic', 'category_panel_1', 'service_panel_2_auto_status_disabled', Decimal('101'), 0, True)
+        ('service_panel_1_hidden_for_users', 'category_panel_1', 'panel__panel_2', 'service_panel_2_resells_hidden_service_auto_status', Decimal('101'), 0, True),
+        ('service_panel_1_hidden_for_users', 'category_panel_1', 'panel__panel_2', 'service_panel_2_resells_hidden_service_no_auto_status', Decimal('101'), 1, True),
+        ('service_panel_1_hidden_for_users', 'category_panel_1', 'panel__panel_3', 'service_panel_3_resells_hidden_service_auto_status', Decimal('101'), 1, True),
+        ('service_panel_1_basic', 'category_panel_1', 'panel__panel_2', 'service_panel_2_fixed_rate', Decimal('101'), 1, True),
+        ('service_panel_1_basic', 'category_panel_1', 'panel__panel_2', 'service_panel_2_fixed_and_percent_rate', Decimal('111'), 1, True),
+        ('service_panel_1_basic', 'category_panel_1', 'panel__panel_2', 'service_panel_2_fixed_rate_to_be_rounded', Decimal('100.01'), 1, True),
+        ('service_panel_1_basic', 'category_panel_1', 'panel__panel_2', 'service_panel_2_no_changes', Decimal('110'), 1, False),
+        ('service_panel_1_basic', 'category_panel_1', 'panel__panel_2', 'service_panel_2_auto_disabled', Decimal('100500'), 1, False),
+        ('service_panel_1_basic', 'category_panel_1', 'panel__panel_2', 'service_panel_2_auto_status_disabled', Decimal('101'), 0, True),
     ],
 )
 def test_update_dependent_service(
         provider_category_fixture: Category,
         provider_service_fixture: Service,
+        user_panel_fixture: Panel,
         panel_service_fixture: Service,
         expected_price: Decimal,
         expected_act: bool,
@@ -37,18 +41,18 @@ def test_update_dependent_service(
         request,
 
         panel__panel_1,  # provider panel
-        panel__panel_2,  # user panel
         panel__panel_1_provider: AdditionalServices,  # provider associated with panel 1
         converter: RateConverter,
         connection,
 ):
     provider_service = request.getfixturevalue(provider_service_fixture)
     provider_category = request.getfixturevalue(provider_category_fixture)
+    user_panel = request.getfixturevalue(user_panel_fixture)
     panel_service = request.getfixturevalue(panel_service_fixture)
 
     provider_key = get_panel_users_key(
         connection,
-        panel__panel_2.id,
+        user_panel.id,
     )[panel__panel_1_provider.provider_id]
     user = UsersRepository(connection).get_user_by_apikey_encoded(
         provider_key,
@@ -64,7 +68,7 @@ def test_update_dependent_service(
     )
     sync_service.update_dependent_service(
         user=user,
-        panel=panel__panel_2,
+        panel=user_panel,
         panel_service=panel_service,
         provider_panel=panel__panel_1,
         provider=panel__panel_1_provider,
@@ -74,7 +78,7 @@ def test_update_dependent_service(
 
     # assert
     updated_service = connection.execute(
-        text(f"SELECT * FROM {panel__panel_2.db}.services WHERE id = :id"),
+        text(f"SELECT * FROM {user_panel.db}.services WHERE id = :id"),
         {'id': panel_service.id}
     ).mappings().one()
 

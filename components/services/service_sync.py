@@ -63,14 +63,18 @@ class ServiceSync:
 
     @classmethod
     def resolve_service_status(
-            cls,
-            provider: AdditionalServices | InternalProviderInfo,
-            provider_service: BaseService,
-            provider_category: Category | None,
-            panel_service: BaseService,
+        cls,
+        user: User,
+        provider: AdditionalServices | InternalProviderInfo,
+        provider_service: BaseService,
+        provider_category: Category | None,
+        panel_service: BaseService,
     ) -> int:
         if provider.service_auto_status == 1 and panel_service.auto_status == 1:
-            status = int(cls.get_provider_service_status(provider_service, provider_category))
+            if provider_service.hidden_for_users == 1 and user.allow_hidden_services != 1:
+                status = 0
+            else:
+                status = int(cls.get_provider_service_status(provider_service, provider_category))
         else:
             status = panel_service.act
         return status
@@ -78,6 +82,7 @@ class ServiceSync:
     @classmethod
     def is_update_required(
         cls,
+        user: User,
         panel: Panel,
         service: Service,
         provider: AdditionalServices,
@@ -104,7 +109,7 @@ class ServiceSync:
         else:
             rate = service.price
 
-        status = cls.resolve_service_status(provider, provider_service, provider_category, service)
+        status = cls.resolve_service_status(user, provider, provider_service, provider_category, service)
 
         if (
             service.provider_min == provider_service.min
@@ -125,6 +130,7 @@ class ServiceSync:
 
     def prepare_update_fields(
             self,
+            user: User,
             panel: Panel,
             panel_service: Service,
             provider_service: Service,
@@ -171,7 +177,7 @@ class ServiceSync:
         if provider_service.cancel == ServiceCancelType.OFF:
             update_fields["cancel"] = provider_service.cancel
 
-        act = self.resolve_service_status(provider, provider_service, provider_category, panel_service)
+        act = self.resolve_service_status(user, provider, provider_service, provider_category, panel_service)
         if act != panel_service.act:
             update_fields["act"] = act
 
@@ -214,6 +220,7 @@ class ServiceSync:
             currency_converted = True
 
         update_required = self.is_update_required(
+            user,
             panel,
             panel_service,
             provider,
@@ -227,6 +234,7 @@ class ServiceSync:
             return False
 
         update_fields = self.prepare_update_fields(
+            user,
             panel,
             panel_service,
             provider_service,

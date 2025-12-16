@@ -321,6 +321,7 @@ def create_service(
         'ts_updated_at': datetime.now(),
         'cid': 1,
         'start_type': 0,
+        'hidden_for_users': 0,
     }
 
     service_attributes = service_attributes | attributes
@@ -401,13 +402,14 @@ def create_user(
         'new_apikey': 1,
         'apikey_hash_backup': None,
         'malicious_reason': None,
+        'allow_hidden_services': 0,
     }
 
     user_attributes.update(attributes)
 
     insert_query = f"""
-    INSERT INTO {panel_db}.`users` (`id`, `login`, `email`, `referrer_id`, `key`, `hash_method`, `password_salt`, `hash`, `hash_expiry_at`, `auth_key`, `balance`, `spent`, `date`, `lastlogin`, `lastip`, `apikey_hash`, `apikey_alert`, `is_generated_apikey`, `apikey_generate_attempt`, `ref_key`, `status`, `terms`, `timezone`, `lang`, `options`, `currency`, `services`, `subscription`, `drip_feed`, `ticket`, `custom_rates`, `new_payment_status`, `referral_status`, `orders_check_counter`, `block_before`, `confirmed`, `confirm_email`, `two_fa`, `two_fa_generated_at`, `two_fa_generate_blocked`, `resend_email_at`, `change_email_at`, `has_refill_task`, `cpf`, `orders_count`, `discount`, `apikey_updated_at`, `apikey_used_at`, `apikey_used_ip`, `new_apikey`, `apikey_hash_backup`, `malicious_reason`)
-    VALUES (:id, :login, :email, :referrer_id, :key, :hash_method, :password_salt, :hash, :hash_expiry_at, :auth_key, :balance, :spent, :date, :lastlogin, :lastip, :apikey_hash, :apikey_alert, :is_generated_apikey, :apikey_generate_attempt, :ref_key, :status, :terms, :timezone, :lang, :options, :currency, :services, :subscription, :drip_feed, :ticket, :custom_rates, :new_payment_status, :referral_status, :orders_check_counter, :block_before, :confirmed, :confirm_email, :two_fa, :two_fa_generated_at, :two_fa_generate_blocked, :resend_email_at, :change_email_at, :has_refill_task, :cpf, :orders_count, :discount, :apikey_updated_at, :apikey_used_at, :apikey_used_ip, :new_apikey, :apikey_hash_backup, :malicious_reason)
+    INSERT INTO {panel_db}.`users` (`id`, `login`, `email`, `referrer_id`, `key`, `hash_method`, `password_salt`, `hash`, `hash_expiry_at`, `auth_key`, `balance`, `spent`, `date`, `lastlogin`, `lastip`, `apikey_hash`, `apikey_alert`, `is_generated_apikey`, `apikey_generate_attempt`, `ref_key`, `status`, `terms`, `timezone`, `lang`, `options`, `currency`, `services`, `subscription`, `drip_feed`, `ticket`, `custom_rates`, `new_payment_status`, `referral_status`, `orders_check_counter`, `block_before`, `confirmed`, `confirm_email`, `two_fa`, `two_fa_generated_at`, `two_fa_generate_blocked`, `resend_email_at`, `change_email_at`, `has_refill_task`, `cpf`, `orders_count`, `discount`, `apikey_updated_at`, `apikey_used_at`, `apikey_used_ip`, `new_apikey`, `apikey_hash_backup`, `malicious_reason`, `allow_hidden_services`)
+    VALUES (:id, :login, :email, :referrer_id, :key, :hash_method, :password_salt, :hash, :hash_expiry_at, :auth_key, :balance, :spent, :date, :lastlogin, :lastip, :apikey_hash, :apikey_alert, :is_generated_apikey, :apikey_generate_attempt, :ref_key, :status, :terms, :timezone, :lang, :options, :currency, :services, :subscription, :drip_feed, :ticket, :custom_rates, :new_payment_status, :referral_status, :orders_check_counter, :block_before, :confirmed, :confirm_email, :two_fa, :two_fa_generated_at, :two_fa_generate_blocked, :resend_email_at, :change_email_at, :has_refill_task, :cpf, :orders_count, :discount, :apikey_updated_at, :apikey_used_at, :apikey_used_ip, :new_apikey, :apikey_hash_backup, :malicious_reason, :allow_hidden_services)
     """
     connection.execute(text(insert_query), user_attributes)
     connection.commit()

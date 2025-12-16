@@ -1,7 +1,7 @@
 import decimal
 from enum import IntEnum
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class ServiceCancelType(IntEnum):
@@ -31,6 +31,11 @@ class BaseService(BaseModel):
     act: int
     auto_status: int
     deleted: bool
+
+    hidden_for_users: int | None = Field(
+        default=0,
+        description="Flag if service is hidden from users without allow_hidden_services permission",
+    )
 
 
 class Service(BaseService):
