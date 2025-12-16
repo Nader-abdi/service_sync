@@ -11,7 +11,7 @@ from sqlalchemy import Connection, Engine, RowMapping, text
 from components.db.mysql import get_db_engine
 from components.enums import ServiceSyncType
 from components.models.helpers import DependentService, DependentServiceChecked
-from components.models.panel import Category
+from components.models.panel import Category, User
 from components.models.panel.service import BaseService
 from components.models.panels import InternalProviderInfo, Panel
 from components.repositories.discounts import UserDiscountRepository, UserNotFoundError
@@ -113,6 +113,7 @@ def get_provider_services(
             panel_services.price AS panel_price,
             panel_services.auto_status AS panel_auto_status,
             panel_services.deleted AS panel_deleted,
+            panel_services.hidden_for_users AS panel_hidden_for_users,
 
             provider_services.id AS provider_service_id,
             provider_services.provider_id AS provider_provider_id,
@@ -123,6 +124,7 @@ def get_provider_services(
             provider_services.price AS provider_price,
             provider_services.auto_status AS provider_auto_status,
             provider_services.deleted AS provider_deleted,
+            provider_services.hidden_for_users AS provider_hidden_for_users,
 
             provider_category.id AS provider_category_id,
             provider_category.act AS provider_category_act
@@ -150,6 +152,7 @@ def get_provider_services(
                 act=row['panel_act'],
                 auto_status=row['panel_auto_status'],
                 deleted=row['panel_deleted'],
+                hidden_for_users=row['panel_hidden_for_users'],
             ),
             provider_service=BaseService(
                 id=row['provider_service_id'],
@@ -161,6 +164,7 @@ def get_provider_services(
                 act=row['provider_act'],
                 auto_status=row['provider_auto_status'],
                 deleted=row['provider_deleted'],
+                hidden_for_users=row['provider_hidden_for_users'],
             ),
             provider_category=Category(
                 id=row['provider_category_id'],
@@ -185,6 +189,7 @@ def validate_dependent_price(
 
 
 def select_incompatible_price_services(
+        user: User,
         provider: InternalProviderInfo,
         discount_service: UserDiscountRepository,
         dependent_services: list[DependentService],
@@ -207,6 +212,7 @@ def select_incompatible_price_services(
                 pair.panel_service.provider_rate,
             )
             is_act_valid = pair.panel_service.act == ServiceSync.resolve_service_status(
+                user,
                 provider,
                 pair.provider_service,
                 pair.provider_category,
@@ -228,6 +234,8 @@ def select_incompatible_price_services(
                             'panel_act': pair.panel_service.act,
                             'panel_auto_status': pair.panel_service.auto_status,
                             'provider_act': pair.provider_service.act,
+                            'provider_service_hidden_for_users': pair.provider_service.hidden_for_users,
+                            'user_allow_hidden_services': user.allow_hidden_services,
                         }),
                     )
                 )
@@ -299,6 +307,7 @@ def check_panel_provider_services(
     )
 
     incompatible_services: list[DependentServiceChecked] = select_incompatible_price_services(
+        user,
         provider,
         discount_service,
         services,

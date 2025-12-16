@@ -175,7 +175,8 @@ CREATE TABLE `services` (
   `refill_provider_service_id_backup` varchar(1000) CHARACTER SET utf8 DEFAULT NULL COMMENT 'refill_provider_service_id backup',
   `refill_provider_service_params_backup` varchar(1000) CHARACTER SET utf8 DEFAULT NULL COMMENT 'refill_provider_service_params backup',
   `hidden_by_ip` tinyint(2) DEFAULT '0' COMMENT 'Hidden for some ip from params',
-  `hidden_at` int(11) DEFAULT NULL COMMENT 'Hidden date'
+  `hidden_at` int(11) DEFAULT NULL COMMENT 'Hidden date',
+  `hidden_for_users` TINYINT NULL DEFAULT 0 COMMENT 'Flag if service is hidden'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE `services_updates` (
@@ -292,7 +293,8 @@ CREATE TABLE `users` (
   `apikey_used_ip` varchar(200) DEFAULT NULL COMMENT 'Last used API key client IP address',
   `new_apikey` tinyint(4) NOT NULL DEFAULT '0' COMMENT '1 - generated new api key, 0 - old apikey',
   `apikey_hash_backup` varchar(64) DEFAULT NULL,
-  `malicious_reason` varchar(255) DEFAULT NULL COMMENT 'Reason why user was marked as malicious'
+  `malicious_reason` varchar(255) DEFAULT NULL COMMENT 'Reason why user was marked as malicious',
+  `allow_hidden_services` TINYINT NULL DEFAULT 0 COMMENT 'Flag to allow user see hidden services'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE `users_user_levels` (

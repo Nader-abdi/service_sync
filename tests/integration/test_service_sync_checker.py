@@ -79,4 +79,8 @@ def test_service_sync_checker_run_do_insert(
     assert unpacked_args['provider_service_id'] == 1
     assert unpacked_args['provider_rate'] == '3333.0000000'
     assert unpacked_args['provider_rate_counted'] == '333.0000'
-    assert unpacked_args['additional_data'] == '{"custom_rate_price":null,"custom_rate_percent":null,"user_discount":0,"user_level_discount":0,"provider_service_price":"333.0000"}'
+    assert unpacked_args['additional_data'] == (
+        '{"custom_rate_price":null,"custom_rate_percent":null,"user_discount":0,"user_level_discount":0,'
+        '"provider_service_price":"333.0000","panel_act":1,"panel_auto_status":0,"provider_act":1,'
+        '"provider_service_hidden_for_users":0,"user_allow_hidden_services":0}'
+    )

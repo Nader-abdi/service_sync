@@ -98,6 +98,17 @@ def panel__panel_1(db_ddl, connection):
 
 
 @pytest.fixture
+def panel__panel_3(db_ddl, connection):
+    with create_and_destroy_panel(
+            panel_id=3,
+            panel_db='panel__panel_3',
+            connection=connection,
+            attributes={},
+    ) as panel:
+        yield panel
+
+
+@pytest.fixture
 def panel__panel_1_provider(panel__panel_1, connection):
     provider = create_internal_provider(panel__panel_1, connection)
     return provider
@@ -120,6 +131,29 @@ def panel_2_as_user_of_panel_1(
             'spent': 100,
             'balance': 100,
             'currency': 'USD',
+        }
+    )
+    return user
+
+
+@pytest.fixture
+def panel_3_as_user_of_panel_1(
+        panel__panel_1,
+        panel__panel_3,
+        connection
+) -> dict[str, Any]:
+    user = create_user(
+        panel_db=panel__panel_1.db,
+        connection=connection,
+        attributes={
+            'id': 1,
+            'login': 'panel3.test.user',
+            'email': 'panel3@example.com',
+            'apikey_hash': '0b81a14bfe7396f87cb25d4c8deda7102579b3726a4d7ba58f97c34a93b00000',
+            'spent': 100,
+            'balance': 100,
+            'currency': 'USD',
+            'allow_hidden_services': 1,
         }
     )
     return user
@@ -155,6 +189,16 @@ def panel_1_as_provider_to_panel_2(
 ) -> dict[str, Any]:
     connect_panel_as_provider(2, 1, panel_2_as_user_of_panel_1, connection)
     return panel_2_as_user_of_panel_1
+
+
+@pytest.fixture
+def panel_1_as_provider_to_panel_3(
+        panel__panel_1_provider,
+        panel_3_as_user_of_panel_1,
+        connection,
+) -> dict[str, Any]:
+    connect_panel_as_provider(3, 1, panel_3_as_user_of_panel_1, connection)
+    return panel_3_as_user_of_panel_1
 
 
 @pytest.fixture
