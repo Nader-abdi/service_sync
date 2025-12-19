@@ -6,6 +6,7 @@ from sqlalchemy import text
 from components.models.kafka import PanelServiceUpdateEvent
 from components.models.panels import PanelServicesRelation
 from components.repositories.panels import PanelsRepository
+from components.repositories.service_updates import ServiceUpdatesRepository
 from components.repositories.services import ServicesRepository
 from components.repositories.sync_logs import SyncLogRepository
 from components.repositories.users import UsersRepository
@@ -102,12 +103,14 @@ def sync_service(
     panels_repo = PanelsRepository(connection, LRUCache(maxsize=100))
     users_repo = UsersRepository(connection)
     sync_log_repo = SyncLogRepository(connection)
+    service_updates_repo = ServiceUpdatesRepository(connection)
     sync_service = ServiceSync(
         tree_repo,
         panels_repo,
         services_repo,
         users_repo,
         sync_log_repo,
+        service_updates_repo,
         converter,
     )
     return sync_service

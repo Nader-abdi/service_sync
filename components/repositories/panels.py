@@ -4,6 +4,7 @@ from cachetools import Cache, cachedmethod
 from cachetools.keys import methodkey
 from sqlalchemy import Connection, text
 
+from components.enums import PanelDefaultModules, PanelModulesStatus
 from components.models.panels import AdditionalServices, Panel, ProjectStatus
 
 
@@ -73,3 +74,20 @@ class PanelsRepository:
             }
         ).mappings().all()
         return [Panel.model_validate(row) for row in result]
+
+    @cachedmethod(lambda self: self.cache, key=partial(methodkey, "is_module_enabled"))
+    def is_module_enabled(self, panel_id: int, module: PanelDefaultModules) -> bool:
+        query = """
+        SELECT count(*) as cnt FROM panel_modules
+        WHERE panel_id = :panel_id AND module_id = :module_id AND status = :status;
+        """
+
+        count = self.connection.execute(
+            text(query),
+            {
+                'panel_id': panel_id,
+                'module_id': module,
+                'status': PanelModulesStatus.ENABLED,
+            },
+        ).scalar_one()
+        return count > 0

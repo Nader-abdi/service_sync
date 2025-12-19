@@ -13,11 +13,13 @@ from components.models.service_relations_tree import ServiceNode, ServiceTree
 from components.repositories.discounts import UserDiscountRepository
 from components.repositories.panels import PanelsRepository
 from components.repositories.service_relations import PanelServicesRelationsRepository, ServiceTreeNotFound
+from components.repositories.service_updates import ServiceUpdatesRepository
 from components.repositories.services import ServicesRepository
 from components.repositories.sync_logs import SyncLogRepository
 from components.repositories.users import UsersRepository
 from components.services.converter import RateConverter
 from components.services.service_price_calculator import ServicePriceCalculator
+from components.services.service_updates_logs import ServiceUpdatesLogsService
 
 
 class ServiceSync:
@@ -28,6 +30,7 @@ class ServiceSync:
         services_repo: ServicesRepository,
         users_repo: UsersRepository,
         sync_log_repo: SyncLogRepository,
+        service_updates_repo: ServiceUpdatesRepository,
         converter: RateConverter,
     ) -> None:
         self.tree_repo = tree_repo
@@ -35,6 +38,7 @@ class ServiceSync:
         self.services_repo = services_repo
         self.users_repo = users_repo
         self.sync_log_repo = sync_log_repo
+        self.service_updates_repo = service_updates_repo
         self.converter = converter
 
 
@@ -246,6 +250,9 @@ class ServiceSync:
         )
         self.services_repo.update_service(panel.db, panel_service.id, update_fields)
         panel_service_after_update = self.services_repo.get_service(panel.db, panel_service.id)
+
+        service_updates_log_service = ServiceUpdatesLogsService(self.panels_repo, self.service_updates_repo)
+        service_updates_log_service.log_panel_service_updates(panel, panel_service, panel_service_after_update)
 
         try:
             self.sync_log_repo.log_service_update(
