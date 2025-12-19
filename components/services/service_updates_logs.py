@@ -1,3 +1,4 @@
+import logging
 import time
 
 from components.enums import PanelDefaultModules
@@ -19,13 +20,13 @@ class ServiceUpdatesLogsService:
 
     def log_panel_service_updates(self, panel: Panel, panel_service: Service, panel_service_after_update: Service) -> None:
         if not self.panels_repo.is_module_enabled(panel.id, PanelDefaultModules.UPDATES):
-            # Skip writing if module is not enabled
+            logging.debug("Updates module is not enabled, skip service updates log.")
             return
         if not panel_service.act and not panel_service_after_update.act:
-            # Skip writing updates for disabled services
+            logging.debug("Both services are disabled, skip service updates log.")
             return
-        if panel_service.act == panel_service_after_update.act and panel_service.price == panel_service.price:
-            # Skip writing if nor activity not prices are changed
+        if panel_service.act == panel_service_after_update.act and panel_service.price == panel_service_after_update.price:
+            logging.debug("Service activity and price are not changed, skip service updates log.")
             return
 
         if panel_service.act != panel_service_after_update.act:
@@ -43,7 +44,7 @@ class ServiceUpdatesLogsService:
             )
 
         if not panel_service_after_update.act:
-            # Skip writing price updates if activity changed to
+            logging.debug("Service became disabled, skip service price updates log.")
             return
 
         if panel_service.price != panel_service_after_update.price:
