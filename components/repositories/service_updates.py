@@ -17,7 +17,7 @@ class ServiceUpdatesRepository:
             service_update: ServiceUpdate,
     ) -> None:
         query = f"""
-        INSERT INTO {panel_db}.service_updates (service_id, admin_id, type, previous, current, is_active, created_at)
+        INSERT INTO {panel_db}.services_updates (service_id, admin_id, type, previous, current, is_active, created_at)
         VALUES (:service_id, :admin_id, :type, :previous, :current, :is_active, :created_at);
         """
 
