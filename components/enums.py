@@ -7,6 +7,7 @@ class PanelModulesStatus(IntEnum):
 
 
 class PanelDefaultModules(IntEnum):
+    UPDATES = 7
     USER_LEVEL_SYSTEM = 10
 
 

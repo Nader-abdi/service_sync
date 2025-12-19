@@ -6,6 +6,7 @@ from cachetools import LRUCache
 from sqlalchemy import text
 
 from components.repositories.panels import PanelsRepository
+from components.repositories.service_updates import ServiceUpdatesRepository
 from components.repositories.services import ServicesRepository
 from components.repositories.sync_logs import SyncLogRepository
 from components.services.converter import RateConverter
@@ -64,6 +65,7 @@ def test_update_dependent_service(
         ServicesRepository(connection),
         UsersRepository(connection),
         SyncLogRepository(connection),
+        ServiceUpdatesRepository(connection),
         converter,
     )
     sync_service.update_dependent_service(

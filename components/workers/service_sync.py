@@ -12,6 +12,7 @@ from components.events import GLOBAL_STOP_EVENT, install_signals
 from components.models.kafka import SERVICE_SYNC_GROUP_ID, KafkaTopics, PanelServiceUpdateEvent
 from components.repositories.panels import PanelsRepository
 from components.repositories.service_relations import PanelServicesRelationsRepository
+from components.repositories.service_updates import ServiceUpdatesRepository
 from components.repositories.services import ServicesRepository
 from components.repositories.sync_logs import SyncLogRepository
 from components.repositories.users import UsersRepository
@@ -48,12 +49,14 @@ def process_panel_service_update_event(
         users_repo = UsersRepository(connection)
         converter = RateConverter(connection, cache=rates_cache)
         sync_logs_repo = SyncLogRepository(kafka_producer)
+        service_updates_repo = ServiceUpdatesRepository(connection)
         sync_service = ServiceSync(
             tree_repo,
             panels_repo,
             services_repo,
             users_repo,
             sync_logs_repo,
+            service_updates_repo,
             converter,
         )
 
