@@ -58,6 +58,8 @@ def callback(
             ),
         ] = 'INFO',
 ) -> None:
+    import ddtrace.auto  # noqa: F401  # import is used to enable ddtrace
+
     init_logging(loglevel)
 
 

@@ -4,6 +4,7 @@ from contextlib import closing
 
 from cachetools import Cache, LRUCache, TTLCache
 from confluent_kafka import Consumer, Message, Producer
+from ddtrace import tracer
 from sqlalchemy import Engine
 
 from components.db.mysql import get_db_engine
@@ -25,6 +26,9 @@ from config.models import DBConfigMySQL, DBConfigPostgres
 WORKERS = 10
 
 
+@tracer.wrap(
+    name="service-sync-event",
+)
 def process_panel_service_update_event(
         event: PanelServiceUpdateEvent,
         mysql_engine: Engine,
