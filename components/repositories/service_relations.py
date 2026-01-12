@@ -34,7 +34,7 @@ FROM panel_services_relations
 INNER JOIN services_tree st
 ON panel_services_relations.id = st.id
 ORDER BY st.depth, st.id
-FOR UPDATE;
+FOR NO KEY UPDATE;
 """
 
 
