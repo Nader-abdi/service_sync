@@ -33,7 +33,8 @@ SELECT panel_services_relations.*, st.depth
 FROM panel_services_relations
 INNER JOIN services_tree st
 ON panel_services_relations.id = st.id
-FOR UPDATE;
+ORDER BY st.depth, st.id
+FOR NO KEY UPDATE;
 """
 
 
