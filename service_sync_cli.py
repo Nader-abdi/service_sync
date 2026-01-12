@@ -58,6 +58,8 @@ def callback(
             ),
         ] = 'INFO',
 ) -> None:
+    import ddtrace.auto
+
     init_logging(loglevel)
 
 

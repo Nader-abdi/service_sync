@@ -8,5 +8,7 @@ KillMode=process
 RestartSec=30
 WatchdogSec=30
 Restart=always
+Environment="DD_SERVICE=service-sync"
+
 [Install]
 WantedBy=multi-user.target

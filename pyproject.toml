@@ -16,6 +16,7 @@ dependencies = [
     "pp-python-libs @ git+https://github.com/perfectpanel/pp_python_libs.git@v0.3.2",
     "cachetools>=6.1.0",
     "psycopg[binary]>=3.2.9",
+    "ddtrace>=4.2.0",
 ]
 
 [tool.pytest.ini_options]
