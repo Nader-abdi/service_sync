@@ -20,7 +20,7 @@ from components.repositories.users import UsersRepository
 from components.services.converter import RateConverter
 from components.services.service_sync import ServiceSync
 from components.watchdog import ThreadsObserver
-from config import config
+from config import DD_SERVICE, config
 from config.models import DBConfigMySQL, DBConfigPostgres
 
 WORKERS = 10
@@ -28,6 +28,7 @@ WORKERS = 10
 
 @tracer.wrap(
     name="service-sync-event",
+    service=DD_SERVICE,
 )
 def process_panel_service_update_event(
         event: PanelServiceUpdateEvent,
