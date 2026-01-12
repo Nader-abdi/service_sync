@@ -14,3 +14,5 @@ CRYPTO_CONFIG = CryptoConfig(
     key_size=config['key_size'],
     block_size=config['block_size'],
 )
+
+DD_SERVICE = 'service-sync-internal'
