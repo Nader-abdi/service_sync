@@ -2,9 +2,10 @@ import logging
 from decimal import Decimal
 from typing import Any
 
+from confluent_kafka import Producer
 from sqlalchemy.exc import NoResultFound
 
-from components.models.kafka import PanelServiceUpdateEvent
+from components.models.kafka import KafkaTopics, PanelServiceUpdateEvent
 from components.models.panel import Category, Service, User
 from components.models.panel.service import BaseService, ServiceCancelType, ServiceProviderNotify, ServiceRefillType
 from components.models.panel.sync_log import SyncLogReason
@@ -12,7 +13,7 @@ from components.models.panels import AdditionalServices, InternalProviderInfo, P
 from components.models.service_relations_tree import ServiceNode, ServiceTree
 from components.repositories.discounts import UserDiscountRepository
 from components.repositories.panels import PanelsRepository
-from components.repositories.service_relations import PanelServicesRelationsRepository, ServiceTreeNotFound
+from components.repositories.service_relations import PanelServicesRelationsRepository
 from components.repositories.service_updates import ServiceUpdatesRepository
 from components.repositories.services import ServicesRepository
 from components.repositories.sync_logs import SyncLogRepository
@@ -32,6 +33,7 @@ class ServiceSync:
         sync_log_repo: SyncLogRepository,
         service_updates_repo: ServiceUpdatesRepository,
         converter: RateConverter,
+        producer: Producer,
     ) -> None:
         self.tree_repo = tree_repo
         self.panels_repo = panels_repo
@@ -40,6 +42,7 @@ class ServiceSync:
         self.sync_log_repo = sync_log_repo
         self.service_updates_repo = service_updates_repo
         self.converter = converter
+        self.producer = producer
 
 
     @staticmethod
@@ -367,40 +370,40 @@ class ServiceSync:
                 logging.info('Updated service %s in panel %s', panel_service.id, panel.site)
 
     def process_update_service_event(self, event: PanelServiceUpdateEvent, full_update: bool = False) -> None:
-        try:
-            if event.service_id:
-                # select single tree for specific service
-                trees = [self.tree_repo.get_service_tree(event.panel_id, event.service_id)]
 
-            elif event.user_id and event.provider_id:
-                # select all trees for services which user_id buys from provider_id
-                # user_id can be associated with multiple buying panels if they share same apikey!
-                user_panels = self.panels_repo.get_panels_by_provider_user_id(event.provider_id, event.user_id)
-                user_panels_to_provider_relations = self.tree_repo.get_all_user_provider_relations(
-                    [panel.id for panel in user_panels],
-                    event.panel_id,
-                )
-
-                trees = []
-                for relation in user_panels_to_provider_relations:
-                    if not relation.parent_service_id:
-                        raise ValueError("Value NULL for parent_service_id is unexpected at this place.")
-                    tree = self.tree_repo.get_service_tree(event.panel_id, relation.parent_service_id)
-                    trees.append(tree)
-            else:
-                raise ValueError("Either service_id or user_id and provider_id must be set for sync to run.")
-
-        except ServiceTreeNotFound as e:
-            root_panel = self.panels_repo.get_panel(event.panel_id)
-            root_service = self.services_repo.get_service(root_panel.db, event.service_id)
-            if not root_service.deleted:
-                raise e
-            else:
-                logging.warning(f"Attempt to sync children of deleted service, skipping task: {e}")
-                return
-
-        for tree in trees:
+        if event.service_id:
+            tree = self.tree_repo.get_service_tree(event.panel_id, event.service_id)
             self.update_services_in_tree(
                 tree=tree,
                 full_update=full_update,
             )
+
+        elif event.user_id and event.provider_id:
+            # find all services that user resells and create single event for each one
+            # user_id can be associated with multiple buying panels if they share same apikey!
+            user_panels = self.panels_repo.get_panels_by_provider_user_id(event.provider_id, event.user_id)
+            user_panels_to_provider_relations = self.tree_repo.get_all_user_provider_relations(
+                [panel.id for panel in user_panels],
+                event.panel_id,
+            )
+
+            unique_services = {relation.parent_service_id for relation in user_panels_to_provider_relations}
+
+            for parent_service_id in unique_services:
+                if not parent_service_id:
+                    raise ValueError("Value NULL for parent_service_id is unexpected at this place.")
+
+                self.producer.produce(
+                    KafkaTopics.PANEL_SERVICE_UPDATES,
+                    PanelServiceUpdateEvent(
+                        panel_id=event.panel_id,
+                        user_id=event.user_id,
+                        provider_id=event.provider_id,
+                        service_id=parent_service_id,
+                        type=event.type,
+                    ).model_dump_json(),
+                )
+                logging.info('Updated service %s in panel %s', event.panel_id, event.service_id)
+            return
+        else:
+            raise ValueError("Either service_id or user_id and provider_id must be set for sync to run.")

@@ -67,6 +67,7 @@ def test_update_dependent_service(
         SyncLogRepository(connection),
         ServiceUpdatesRepository(connection),
         converter,
+        MagicMock(),
     )
     sync_service.update_dependent_service(
         user=user,
