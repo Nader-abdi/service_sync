@@ -63,6 +63,7 @@ def process_panel_service_update_event(
             sync_logs_repo,
             service_updates_repo,
             converter,
+            kafka_producer,
         )
 
         with connection.begin():

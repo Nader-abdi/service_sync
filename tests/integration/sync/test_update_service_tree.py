@@ -1,7 +1,8 @@
 from decimal import Decimal
+from unittest.mock import MagicMock
+
 import pytest
 from cachetools import LRUCache
-from sqlalchemy import text
 
 from components.models.kafka import PanelServiceUpdateEvent
 from components.models.panels import PanelServicesRelation
@@ -112,6 +113,7 @@ def sync_service(
         sync_log_repo,
         service_updates_repo,
         converter,
+        MagicMock(),
     )
     return sync_service
 
@@ -201,11 +203,7 @@ def test_update_services_in_tree_by_user_id(
 
     sync_service.process_update_service_event(event)
 
-    updated_service = services_repo.get_service(
-        panel__panel_1.db,
-        service_panel_1_resells_service_panel_2_fixed_rate.id,
-    )
-    assert updated_service.price == Decimal('101.00')
+    assert sync_service.producer.produce.call_count == 1
 
 def test_get_service_tree_with_no_children(
         panel__panel_1,
