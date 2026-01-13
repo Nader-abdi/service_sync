@@ -389,10 +389,10 @@ class ServiceSync:
 
             unique_services = {relation.parent_service_id for relation in user_panels_to_provider_relations}
 
-            for parent_service_id in unique_services:
-                if not parent_service_id:
-                    raise ValueError("Value NULL for parent_service_id is unexpected at this place.")
+            if any(parent_service_id is None for parent_service_id in unique_services):
+                raise ValueError("Value NULL for parent_service_id is unexpected at this place.")
 
+            for parent_service_id in unique_services:
                 self.producer.produce(
                     KafkaTopics.PANEL_SERVICE_UPDATES,
                     PanelServiceUpdateEvent(
@@ -403,7 +403,6 @@ class ServiceSync:
                         type=event.type,
                     ).model_dump_json(),
                 )
-                logging.info('Updated service %s in panel %s', event.panel_id, event.service_id)
             return
         else:
             raise ValueError("Either service_id or user_id and provider_id must be set for sync to run.")
