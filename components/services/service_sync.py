@@ -13,7 +13,7 @@ from components.models.panels import AdditionalServices, InternalProviderInfo, P
 from components.models.service_relations_tree import ServiceNode, ServiceTree
 from components.repositories.discounts import UserDiscountRepository
 from components.repositories.panels import PanelsRepository
-from components.repositories.service_relations import PanelServicesRelationsRepository
+from components.repositories.service_relations import PanelServicesRelationsRepository, ServiceTreeNotFound
 from components.repositories.service_updates import ServiceUpdatesRepository
 from components.repositories.services import ServicesRepository
 from components.repositories.sync_logs import SyncLogRepository
@@ -372,7 +372,16 @@ class ServiceSync:
     def process_update_service_event(self, event: PanelServiceUpdateEvent, full_update: bool = False) -> None:
 
         if event.service_id:
-            tree = self.tree_repo.get_service_tree(event.panel_id, event.service_id)
+            try:
+                tree = self.tree_repo.get_service_tree(event.panel_id, event.service_id)
+            except ServiceTreeNotFound as e:
+                root_panel = self.panels_repo.get_panel(event.panel_id)
+                root_service = self.services_repo.get_service(root_panel.db, event.service_id)
+                if not root_service.deleted:
+                    raise e
+                else:
+                    logging.warning(f"Attempt to sync children of deleted service, skipping task: {e}")
+                    return
             self.update_services_in_tree(
                 tree=tree,
                 full_update=full_update,
