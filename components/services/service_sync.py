@@ -3,6 +3,7 @@ from decimal import Decimal
 from typing import Any
 
 from confluent_kafka import Producer
+from ddtrace import tracer
 from sqlalchemy.exc import NoResultFound
 
 from components.models.kafka import KafkaTopics, PanelServiceUpdateEvent
@@ -21,6 +22,7 @@ from components.repositories.users import UsersRepository
 from components.services.converter import RateConverter
 from components.services.service_price_calculator import ServicePriceCalculator
 from components.services.service_updates_logs import ServiceUpdatesLogsService
+from config import DD_SERVICE
 
 
 class ServiceSync:
@@ -286,88 +288,101 @@ class ServiceSync:
 
         logging.info(f'Tree:\n{tree}')
         for node in tree:
-            if node is tree.root:
-                # skip first node
-                continue
+            self.update_service_node(tree, node, skipped_nodes, full_update)
 
-            if node.parent and node.parent in skipped_nodes:
-                skipped_nodes.add(node)
+    @tracer.wrap(
+        "service-node-update",
+        service=DD_SERVICE,
+    )
+    def update_service_node(
+            self,
+            tree: ServiceTree,
+            node: ServiceNode,
+            skipped_nodes: set[ServiceNode],
+            full_update: bool = False,
+    ) -> None:
+        if node is tree.root:
+            # skip first node
+            return
 
-            if node in skipped_nodes:
-                continue
+        if node.parent and node.parent in skipped_nodes:
+            skipped_nodes.add(node)
 
-            panel = self.panels_repo.get_panel(node.relation.panel_id)
-            if not self.panels_repo.is_panel_active(panel):
-                logging.info(
-                    "Skipping child services of service %s in panel %s: panel is not active",
-                    node.relation.service_id,
-                    panel.site,
-                )
-                skipped_nodes.add(node)
-                continue
+        if node in skipped_nodes:
+            return
 
-            try:
-                panel_service = self.services_repo.get_service(panel.db, node.relation.service_id)
-            except NoResultFound:
-                logging.error("Service is not found in panel's database: %s", node)
-                skipped_nodes.add(node)
-                continue
+        panel = self.panels_repo.get_panel(node.relation.panel_id)
+        if not self.panels_repo.is_panel_active(panel):
+            logging.info(
+                "Skipping child services of service %s in panel %s: panel is not active",
+                node.relation.service_id,
+                panel.site,
+            )
+            skipped_nodes.add(node)
+            return
 
-            if (
+        try:
+            panel_service = self.services_repo.get_service(panel.db, node.relation.service_id)
+        except NoResultFound:
+            logging.error("Service is not found in panel's database: %s", node)
+            skipped_nodes.add(node)
+            return
+
+        if (
                 node.relation.parent_panel_id is None
                 or node.relation.parent_provider_id is None
                 or node.relation.parent_service_id is None
-            ):
-                raise ValueError("Child node must have parent_panel_id, parent_provider_id and parent_service_id.")
+        ):
+            raise ValueError("Child node must have parent_panel_id, parent_provider_id and parent_service_id.")
 
-            provider_panel = self.panels_repo.get_panel(node.relation.parent_panel_id)
-            provider = self.panels_repo.get_provider(node.relation.parent_provider_id)
-            provider_service = self.services_repo.get_service(provider_panel.db, node.relation.parent_service_id)
+        provider_panel = self.panels_repo.get_panel(node.relation.parent_panel_id)
+        provider = self.panels_repo.get_provider(node.relation.parent_provider_id)
+        provider_service = self.services_repo.get_service(provider_panel.db, node.relation.parent_service_id)
 
-            if (
-                    panel_service.provider_id != provider.provider_id
-                    or panel_service.provider_service_id != str(provider_service.id)
-            ):
-                logging.error('Provider or service ID mismatch, skipping node and its children: %s', node)
+        if (
+                panel_service.provider_id != provider.provider_id
+                or panel_service.provider_service_id != str(provider_service.id)
+        ):
+            logging.error('Provider or service ID mismatch, skipping node and its children: %s', node)
+            skipped_nodes.add(node)
+            return
+
+        if provider_service.cid:
+            provider_category = self.services_repo.get_category(provider_panel.db, provider_service.cid)
+        else:
+            provider_category = None
+
+        provider_key = self.panels_repo.get_panel_users_key(panel.id).get(provider.provider_id)
+        user = self.users_repo.get_user_by_apikey_encoded(provider_key, provider_panel.db)
+
+        if user is None:
+            skipped_nodes.add(node)
+            logging.info('User not found, skipping node and its children')
+            return
+
+        is_updated = self.update_dependent_service(
+            user,
+            panel,
+            panel_service,
+            provider_panel,
+            provider,
+            provider_category,
+            provider_service,
+        )
+
+        if not is_updated:
+            # cut tree to skip branches with no updates
+            logging.info('No updates required for service %s in panel %s', panel_service.id, panel.site)
+            if not full_update:
                 skipped_nodes.add(node)
-                continue
-
-            if provider_service.cid:
-                provider_category = self.services_repo.get_category(provider_panel.db, provider_service.cid)
-            else:
-                provider_category = None
-
-            provider_key = self.panels_repo.get_panel_users_key(panel.id).get(provider.provider_id)
-            user = self.users_repo.get_user_by_apikey_encoded(provider_key, provider_panel.db)
-
-            if user is None:
-                skipped_nodes.add(node)
-                logging.info('User not found, skipping node and its children')
-                continue
-
-            is_updated = self.update_dependent_service(
-                user,
-                panel,
-                panel_service,
-                provider_panel,
-                provider,
-                provider_category,
-                provider_service,
-            )
-
-            if not is_updated:
-                # cut tree to skip branches with no updates
-                logging.info('No updates required for service %s in panel %s', panel_service.id, panel.site)
-                if not full_update:
-                    skipped_nodes.add(node)
-                    logging.info(
-                        "Skipping child services of service %s in panel %s: parent service is not updated",
-                        panel_service.id,
-                        panel.site,
-                    )
-                continue
-            else:
-                logging.info('Updated service %s in panel %s', panel_service.id, panel.site)
+                logging.info(
+                    "Skipping child services of service %s in panel %s: parent service is not updated",
+                    panel_service.id,
+                    panel.site,
+                )
+            return
+        else:
+            logging.info('Updated service %s in panel %s', panel_service.id, panel.site)
 
     def process_update_service_event(self, event: PanelServiceUpdateEvent, full_update: bool = False) -> None:
 
