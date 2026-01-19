@@ -23,7 +23,7 @@ from components.watchdog import ThreadsObserver
 from config import DD_SERVICE, config
 from config.models import DBConfigMySQL, DBConfigPostgres
 
-WORKERS = 10
+WORKERS = 20
 
 
 @tracer.wrap(
