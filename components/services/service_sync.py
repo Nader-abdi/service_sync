@@ -134,7 +134,10 @@ class ServiceSync:
             and service.act == status
             and (service.cancel == provider_service.cancel or service.cancel == ServiceCancelType.OFF)
         ):
-            return False
+            if service.refill_type != ServiceRefillType.BY_PROVIDER:
+                return False
+            elif service.refill_days == provider_service.refill_days:
+                return False
         return True
 
     def prepare_update_fields(
@@ -167,7 +170,6 @@ class ServiceSync:
             "provider_notify": notify,
             "provider_rate_converted": provider_rate_converted if currency_converted else None,
             "increment": provider_service.increment,
-            "refill_days": provider_service.refill_days,
             "cancel": provider_service.cancel,
         }
 
@@ -182,6 +184,8 @@ class ServiceSync:
             and panel_service.refill_type == ServiceRefillType.BY_PROVIDER
         ):
             update_fields["refill_type"] = ServiceRefillType.OFF
+        if panel_service.refill_type == ServiceRefillType.BY_PROVIDER:
+            update_fields["refill_days"] = provider_service.refill_days
 
         if provider_service.cancel == ServiceCancelType.OFF:
             update_fields["cancel"] = provider_service.cancel
