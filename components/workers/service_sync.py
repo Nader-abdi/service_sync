@@ -78,7 +78,7 @@ def worker(
 ) -> None:
     consumer = Consumer(
         {
-            "bootstrap.servers": ','.join(config["kafka"]["brokers"]),
+            "bootstrap.servers": ','.join(config["kafka_cluster"]["brokers"]),
             "group.id": SERVICE_SYNC_GROUP_ID,
             "auto.offset.reset": "earliest",
             "isolation.level": "read_uncommitted",
@@ -130,7 +130,7 @@ def run_services_sync_workers() -> None:
     postgresql_engine = get_postgresql_db_engine(pg_config, pool_size=WORKERS)
     kafka_producer = Producer(
         {
-            "bootstrap.servers": ','.join(config["kafka"]["brokers"]),
+            "bootstrap.servers": ','.join(config["kafka_cluster"]["brokers"]),
         }
     )
     rates_cache: Cache = TTLCache(maxsize=1, ttl=60)
@@ -170,7 +170,7 @@ def run_sync_one_service(
     postgresql_engine = get_postgresql_db_engine(DBConfigPostgres.model_validate(config['db_postgres'][0]))
     kafka_producer = Producer(
         {
-            "bootstrap.servers": ','.join(config["kafka"]["brokers"]),
+            "bootstrap.servers": ','.join(config["kafka_cluster"]["brokers"]),
         }
     )
     rates_cache: Cache = TTLCache(maxsize=1, ttl=60)
