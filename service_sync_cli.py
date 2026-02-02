@@ -60,6 +60,7 @@ def callback(
 ) -> None:
     import ddtrace.auto  # noqa: F401  # import is used to enable ddtrace
 
+    loglevel = 'ERROR'
     init_logging(loglevel)
 
 
