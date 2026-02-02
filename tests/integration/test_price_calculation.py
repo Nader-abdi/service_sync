@@ -37,7 +37,7 @@ def test_get_panel_custom_rates(
         user,
         connection,
     )
-    custom_rates = price_service.get_custom_rates()
+    custom_rates = price_service.get_custom_rates(1)
 
     assert custom_rates[1].price == decimal.Decimal(10)
     assert custom_rates[1].percent == UserPriceMode.VALUE
