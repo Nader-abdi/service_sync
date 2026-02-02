@@ -48,15 +48,22 @@ class PanelsRepository:
         return AdditionalServices.model_validate(result)
 
     @cachedmethod(lambda self: self.cache, key=partial(methodkey, 'get_panel_users_key'))
-    def get_panel_users_key(self, panel_id: int) -> dict[int, str]:
+    def get_panel_users_key(self, panel_id: int, provider_id: int) -> dict[int, str]:
         """
         Get keys to providers where panel is registered as user.
         :param panel_id:
+        :param provider_id:
         :return: Dictionary with provider_id as key and login_hash as value.
         """
 
-        query = "SELECT login_hash, provider_id FROM user_services where panel_id = :panel_id"
-        raw_results = self.connection.execute(text(query), {"panel_id": panel_id}).mappings().all()
+        query = "SELECT login_hash, provider_id FROM user_services WHERE panel_id = :panel_id AND provider_id = :provider_id;"
+        raw_results = self.connection.execute(
+            text(query),
+            {
+                "panel_id": panel_id,
+                "provider_id": provider_id,
+            },
+        ).mappings().all()
         return {raw_result["provider_id"]: raw_result["login_hash"] for raw_result in raw_results}
 
     def get_panels_by_provider_user_id(self, provider_id: int, user_id: int) -> list[Panel]:
