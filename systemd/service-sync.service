@@ -3,7 +3,7 @@ Description=Python Service Sync CLI: service-sync
 [Service]
 Group=deploy
 WorkingDirectory=/var/www/system/services_sync/current
-ExecStart=/var/www/system/services_sync/current/.venv/bin/python service_sync_cli.py --loglevel=INFO sync-services
+ExecStart=/var/www/system/services_sync/current/.venv/bin/python service_sync_cli.py --loglevel=ERROR sync-services
 KillMode=process
 RestartSec=30
 WatchdogSec=30
