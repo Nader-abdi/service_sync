@@ -24,7 +24,7 @@ from components.watchdog import ThreadsObserver
 from config import DD_SERVICE, config
 from config.models import DBConfigMySQL, DBConfigPostgres
 
-WORKERS = 20
+WORKERS = 5  # consumers per instance
 
 
 @tracer.wrap(
