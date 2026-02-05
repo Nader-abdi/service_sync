@@ -20,6 +20,7 @@ class SyncLogRepository:
             service: Service,
             service_after_update: Service,
             reason: SyncLogReason,
+            processing_time: float,
     ) -> None:
         """
         Log service update.
@@ -34,6 +35,7 @@ class SyncLogRepository:
             service_attributes_after=service_after_update.model_dump_json(),
             provider_service_attributes=provider_service.model_dump_json(),
             reason=reason,
+            processing_time=processing_time,
             created_at=datetime.now(timezone.utc),
         )
         self.producer.produce(

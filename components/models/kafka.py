@@ -29,4 +29,8 @@ class PanelServiceUpdateEvent(BaseModel):
         default=None,
         description="Use non-zero value to sync all services used by user_id. When 0, specific service_id must be specified.",
     )
+    task_created_at: int | None = Field(
+        default=0,
+        description="Timestamp when event was places to kafka topic",
+    )
     type: ServiceSyncType | int = ServiceSyncType.EDIT_SERVICE
