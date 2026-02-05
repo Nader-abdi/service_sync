@@ -115,7 +115,7 @@ def worker(
                 consumer.commit()
                 kafka_producer.flush()
             except ValidationError as e:
-                logging.exception(e, extra={'not_default_message_key': message.value()})
+                logging.exception(e, extra={'plain_debug_message': message.value()})
             except Exception as e:
                 # log the exception and commit the message to avoid infinite loop
                 logging.exception(e)
