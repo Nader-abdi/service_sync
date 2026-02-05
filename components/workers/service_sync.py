@@ -5,6 +5,7 @@ from contextlib import closing
 from cachetools import Cache, LRUCache, TTLCache
 from confluent_kafka import Consumer, Message, Producer
 from ddtrace import tracer
+from pydantic import ValidationError
 from sqlalchemy import Engine
 
 from components.db.mysql import get_db_engine
@@ -113,6 +114,8 @@ def worker(
                 )
                 consumer.commit()
                 kafka_producer.flush()
+            except ValidationError as e:
+                logging.exception(e, extra={'message': message.value()})
             except Exception as e:
                 # log the exception and commit the message to avoid infinite loop
                 logging.exception(e)
