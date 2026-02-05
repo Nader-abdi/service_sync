@@ -103,6 +103,12 @@ def worker(
             try:
                 logging.info('received message with offset: %s', message.offset())
                 event = PanelServiceUpdateEvent.model_validate_json(message.value())
+
+                try:
+                    event.task_created_at = message.timestamp()[1]
+                except Exception as e:
+                    logging.exception(e)
+
                 process_panel_service_update_event(
                     event,
                     mysql_engine=mysql_engine,
