@@ -273,7 +273,7 @@ class ServiceSync:
                 panel_service,
                 panel_service_after_update,
                 SyncLogReason.PYTHON_SYNC_SERVICES,
-                processing_time=time.time() - event_created_at,
+                processing_time=(time.time() * 1000) - event_created_at,
             )
         except Exception as e:
             logging.exception(e)
