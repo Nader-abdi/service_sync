@@ -60,6 +60,7 @@ class SyncDetailsLog(BaseModel):
 
     reason: SyncLogReason
     created_at: datetime
+    processing_time: float
 
     @field_serializer("created_at")
     def created_at_utc_str(self, value: datetime) -> str:

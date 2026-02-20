@@ -1,4 +1,5 @@
 import logging
+import time
 from decimal import Decimal
 from typing import Any
 
@@ -214,6 +215,7 @@ class ServiceSync:
             provider: AdditionalServices,
             provider_category: Category | None,
             provider_service: Service,
+            event_created_at: int = 0
     ) -> bool:
         user_discount_repo = self.users_repo.get_user_discount_repo(
             provider_panel.id,
@@ -271,6 +273,7 @@ class ServiceSync:
                 panel_service,
                 panel_service_after_update,
                 SyncLogReason.PYTHON_SYNC_SERVICES,
+                processing_time=time.time() - (event_created_at / 1000),
             )
         except Exception as e:
             logging.exception(e)
@@ -280,6 +283,7 @@ class ServiceSync:
             self,
             tree: ServiceTree,
             full_update: bool = False,
+            event_created_at: int = 0
     ) -> None:
         """
         Propagate root service state to all dependent services in the tree.
@@ -292,7 +296,7 @@ class ServiceSync:
 
         logging.info(f'Tree:\n{tree}')
         for node in tree:
-            self.update_service_node(tree, node, skipped_nodes, full_update)
+            self.update_service_node(tree, node, skipped_nodes, full_update, event_created_at)
 
     @tracer.wrap(
         "service-node-update",
@@ -304,6 +308,7 @@ class ServiceSync:
             node: ServiceNode,
             skipped_nodes: set[ServiceNode],
             full_update: bool = False,
+            event_created_at: int = 0
     ) -> None:
         if node is tree.root:
             # skip first node
@@ -372,6 +377,7 @@ class ServiceSync:
             provider,
             provider_category,
             provider_service,
+            event_created_at
         )
 
         if not is_updated:
@@ -404,6 +410,7 @@ class ServiceSync:
             self.update_services_in_tree(
                 tree=tree,
                 full_update=full_update,
+                event_created_at=event.task_created_at
             )
 
         elif event.user_id and event.provider_id:
