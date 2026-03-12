@@ -1,4 +1,3 @@
-import logging
 from typing import Annotated
 
 import sentry_sdk
@@ -16,13 +15,6 @@ def services_data_sync_checker(
         insert_sync_tasks: bool = False,
 ) -> None:
     from components.service_sync_checker import services_data_sync_checker
-    from components.system import is_one_instance_running
-
-    logger = logging.getLogger(__name__)
-
-    if not is_one_instance_running('service_sync_cli.py services-data-sync-checker'):
-        logger.info('Already running services_data_sync_checker')
-        return
 
     services_data_sync_checker.run(insert_sync_tasks)
 
