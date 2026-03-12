@@ -1,4 +1,3 @@
-import logging
 from typing import Annotated
 
 import sentry_sdk
