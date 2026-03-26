@@ -22,7 +22,7 @@ jobs:
           pyproject-file: "pyproject.toml"
           enable-cache: true
 
-      - uses: extractions/netrc@v2
+      - uses: extractions/netrc@v3
         with:
           machine: github.com
           username: ''
