@@ -355,6 +355,100 @@ def service_panel_2_auto_status_disabled(
 
 
 @pytest.fixture
+def service_panel_2_auto_cancel_disabled(
+        service_panel_1_basic,
+        panel__panel_1,
+        panel__panel_1_provider,
+        panel__panel_2,
+        panel_1_as_provider_to_panel_2,
+        connection,
+        connection_postgresql,
+):
+    service = create_service(
+        panel_db=panel__panel_2.db,
+        connection=connection,
+        attributes={
+            'id': 6,
+            'price': Decimal('100.00'),
+            'provider_rate': service_panel_1_basic.price,
+            'provider_id': 1,
+            'provider_service_id': '1',
+            'cancel': 1,
+            'auto_cancel': 0,
+            'auto_rate': 0,
+            'auto_min': 0,
+            'auto_max': 0,
+            'auto_increment': 0,
+            'provider_min': service_panel_1_basic.min,
+            'provider_max': service_panel_1_basic.max,
+            'provider_increment': service_panel_1_basic.increment,
+            'provider_notify': 0,
+        }
+    )
+    relation = PanelServicesRelation(
+        id=0,
+        panel_id=panel__panel_2.id,
+        service_id=service.id,
+        parent_panel_id=panel__panel_1.id,
+        parent_provider_id=panel__panel_1_provider.provider_id,
+        parent_service_id=service_panel_1_basic.id,
+        parent_provider_type=panel__panel_1_provider.type,
+    )
+    save_relation(
+        relation,
+        connection_postgresql,
+    )
+    return service
+
+
+@pytest.fixture
+def service_panel_2_auto_cancel_enabled(
+        service_panel_1_basic,
+        panel__panel_1,
+        panel__panel_1_provider,
+        panel__panel_2,
+        panel_1_as_provider_to_panel_2,
+        connection,
+        connection_postgresql,
+):
+    service = create_service(
+        panel_db=panel__panel_2.db,
+        connection=connection,
+        attributes={
+            'id': 7,
+            'price': Decimal('100.00'),
+            'provider_rate': service_panel_1_basic.price,
+            'provider_id': 1,
+            'provider_service_id': '1',
+            'cancel': 1,
+            'auto_cancel': 1,
+            'auto_rate': 0,
+            'auto_min': 0,
+            'auto_max': 0,
+            'auto_increment': 0,
+            'provider_min': service_panel_1_basic.min,
+            'provider_max': service_panel_1_basic.max,
+            'provider_increment': service_panel_1_basic.increment,
+            'provider_notify': 0,
+        }
+    )
+    relation = PanelServicesRelation(
+        id=0,
+        panel_id=panel__panel_2.id,
+        service_id=service.id,
+        parent_panel_id=panel__panel_1.id,
+        parent_provider_id=panel__panel_1_provider.provider_id,
+        parent_service_id=service_panel_1_basic.id,
+        parent_provider_type=panel__panel_1_provider.type,
+    )
+    save_relation(
+        relation,
+        connection_postgresql,
+    )
+    return service
+
+
+@pytest.fixture
 def service_panel_2_resells_hidden_service_auto_status(
         service_panel_2_fixed_rate,
         panel__panel_1,

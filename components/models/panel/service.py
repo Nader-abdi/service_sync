@@ -57,4 +57,5 @@ class Service(BaseService):
     auto_rate_percent: int | None
     auto_min: int | None
     auto_max: int | None
+    auto_cancel: int | None
     auto_increment: int | None
