@@ -108,6 +108,11 @@ class ServiceSync:
         notify = ServiceProviderNotify.OFF if provider_service.act else ServiceProviderNotify.ON
         min_ = provider_service.min if service.auto_min else service.min
         max_ = provider_service.max if service.auto_max else service.max
+        cancel = (
+            provider_service.cancel
+            if service.auto_cancel == 1 or provider_service.cancel == ServiceCancelType.OFF
+            else service.cancel
+        )
         increment = provider_service.increment if service.auto_increment else service.increment
         if service.auto_rate and provider.service_auto_rate:
             rate = ServicePriceCalculator.calculate_auto_price(
@@ -130,17 +135,12 @@ class ServiceSync:
             and service.provider_rate_converted == (provider_rate_converted if currency_converted else None)
             and service.min == min_
             and service.max == max_
+            and service.cancel == cancel
             and service.increment == increment
             and service.price == rate
             and service.act == status
         ):
-            if (
-                    service.auto_cancel == 1
-                    and provider_service.cancel == ServiceCancelType.OFF
-                    and service.cancel != ServiceCancelType.OFF
-            ):
-                return True
-            elif service.refill_type != ServiceRefillType.BY_PROVIDER:
+            if service.refill_type != ServiceRefillType.BY_PROVIDER:
                 return False
             elif service.refill_days == provider_service.refill_days:
                 return False
@@ -182,7 +182,7 @@ class ServiceSync:
             update_fields["min"] = provider_service.min
         if panel_service.auto_max == 1:
             update_fields["max"] = provider_service.max
-        if panel_service.auto_cancel == 1 and provider_service.cancel == ServiceCancelType.OFF:
+        if panel_service.auto_cancel == 1 or provider_service.cancel == ServiceCancelType.OFF:
             update_fields["cancel"] = provider_service.cancel
         if panel_service.auto_increment == 1:
             update_fields["increment"] = provider_service.increment

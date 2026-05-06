@@ -483,7 +483,7 @@ def service_panel_2_auto_cancel_enabled(
 
 
 @pytest.fixture
-def service_panel_2_auto_cancel_does_not_enable(
+def service_panel_2_auto_cancel_enables_cancel(
         service_panel_1_cancel_enabled,
         panel__panel_1,
         panel__panel_1_provider,
