@@ -31,6 +31,7 @@ from components.repositories.users import UsersRepository
         ('service_panel_1_basic', 'category_panel_1', 'panel__panel_2', 'service_panel_2_auto_status_disabled', Decimal('101'), 0, 0, True),
         ('service_panel_1_basic', 'category_panel_1', 'panel__panel_2', 'service_panel_2_auto_cancel_disabled', Decimal('100'), 1, 1, False),
         ('service_panel_1_basic', 'category_panel_1', 'panel__panel_2', 'service_panel_2_auto_cancel_enabled', Decimal('100'), 1, 0, True),
+        ('service_panel_1_cancel_enabled', 'category_panel_1', 'panel__panel_2', 'service_panel_2_auto_cancel_does_not_enable', Decimal('100'), 1, 0, False),
     ],
 )
 def test_update_dependent_service(
