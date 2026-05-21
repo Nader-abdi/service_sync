@@ -71,6 +71,10 @@ class ServiceSync:
             status = bool(service.act)
         return status
 
+    @staticmethod
+    def should_sync_cancel(panel_service: Service, provider_service: Service) -> bool:
+        return panel_service.auto_cancel == 1 or provider_service.cancel == ServiceCancelType.OFF
+
     @classmethod
     def resolve_service_status(
         cls,
@@ -110,7 +114,7 @@ class ServiceSync:
         max_ = provider_service.max if service.auto_max else service.max
         cancel = (
             provider_service.cancel
-            if service.auto_cancel == 1 or provider_service.cancel == ServiceCancelType.OFF
+            if cls.should_sync_cancel(service, provider_service)
             else service.cancel
         )
         increment = provider_service.increment if service.auto_increment else service.increment
@@ -182,7 +186,7 @@ class ServiceSync:
             update_fields["min"] = provider_service.min
         if panel_service.auto_max == 1:
             update_fields["max"] = provider_service.max
-        if panel_service.auto_cancel == 1 or provider_service.cancel == ServiceCancelType.OFF:
+        if self.should_sync_cancel(panel_service, provider_service):
             update_fields["cancel"] = provider_service.cancel
         if panel_service.auto_increment == 1:
             update_fields["increment"] = provider_service.increment
