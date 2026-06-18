@@ -123,10 +123,7 @@ def service_panel_1_cancel_enabled(
         parent_service_id=None,
         parent_provider_type=None,
     )
-    save_relation(
-        relation,
-        connection_postgresql,
-    )
+    save_relation(relation, connection_postgresql)
     return service
 
 
