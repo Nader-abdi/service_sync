@@ -308,6 +308,7 @@ def create_service(
         'auto_max': 0,
         'auto_rate': 1,
         'auto_status': 0,
+        'auto_cancel': 0,
         'auto_rate_fixed': None,
         'auto_rate_percent': None,
         'provider_notify': 0,

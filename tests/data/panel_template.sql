@@ -141,6 +141,7 @@ CREATE TABLE `services` (
   `auto_rate` tinyint(1) UNSIGNED DEFAULT '0' COMMENT '1-включено автоматическое обновление цены от услуги провайдера',
   `sync_status` tinyint(4) NOT NULL DEFAULT '0' COMMENT 'For external services, 0 - no sync, 1 - success, 2 - error',
   `auto_status` tinyint(1) UNSIGNED DEFAULT '0' COMMENT '1-включено автоматическое обновление статуса услуги провайдера',
+  `auto_cancel` tinyint(1) UNSIGNED DEFAULT '0' COMMENT 'Auto cancel on/off',
   `auto_increment` tinyint(1) DEFAULT '0' COMMENT '1-включено автоматическое обновление auto_increment от услуги провайдера',
   `auto_rate_fixed` decimal(21,4) UNSIGNED DEFAULT NULL COMMENT 'абсолютная составляющая, добавляемая к цене услуги провайдера',
   `auto_rate_percent` smallint(3) UNSIGNED DEFAULT NULL COMMENT '% составляющая, добавляемая к цене услуги провайдера',

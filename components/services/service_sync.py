@@ -71,6 +71,10 @@ class ServiceSync:
             status = bool(service.act)
         return status
 
+    @staticmethod
+    def should_sync_cancel(panel_service: Service, provider_service: Service) -> bool:
+        return panel_service.auto_cancel == 1 or provider_service.cancel == ServiceCancelType.OFF
+
     @classmethod
     def resolve_service_status(
         cls,
@@ -108,6 +112,11 @@ class ServiceSync:
         notify = ServiceProviderNotify.OFF if provider_service.act else ServiceProviderNotify.ON
         min_ = provider_service.min if service.auto_min else service.min
         max_ = provider_service.max if service.auto_max else service.max
+        cancel = (
+            provider_service.cancel
+            if cls.should_sync_cancel(service, provider_service)
+            else service.cancel
+        )
         increment = provider_service.increment if service.auto_increment else service.increment
         if service.auto_rate and provider.service_auto_rate:
             rate = ServicePriceCalculator.calculate_auto_price(
@@ -130,10 +139,10 @@ class ServiceSync:
             and service.provider_rate_converted == (provider_rate_converted if currency_converted else None)
             and service.min == min_
             and service.max == max_
+            and service.cancel == cancel
             and service.increment == increment
             and service.price == rate
             and service.act == status
-            and (service.cancel == provider_service.cancel or service.cancel == ServiceCancelType.OFF)
         ):
             if service.refill_type != ServiceRefillType.BY_PROVIDER:
                 return False
@@ -171,13 +180,14 @@ class ServiceSync:
             "provider_notify": notify,
             "provider_rate_converted": provider_rate_converted if currency_converted else None,
             "increment": provider_service.increment,
-            "cancel": provider_service.cancel,
         }
 
         if panel_service.auto_min == 1:
             update_fields["min"] = provider_service.min
         if panel_service.auto_max == 1:
             update_fields["max"] = provider_service.max
+        if self.should_sync_cancel(panel_service, provider_service):
+            update_fields["cancel"] = provider_service.cancel
         if panel_service.auto_increment == 1:
             update_fields["increment"] = provider_service.increment
         if (
@@ -187,9 +197,6 @@ class ServiceSync:
             update_fields["refill_type"] = ServiceRefillType.OFF
         if panel_service.refill_type == ServiceRefillType.BY_PROVIDER:
             update_fields["refill_days"] = provider_service.refill_days
-
-        if provider_service.cancel == ServiceCancelType.OFF:
-            update_fields["cancel"] = provider_service.cancel
 
         act = self.resolve_service_status(user, provider, provider_service, provider_category, panel_service)
         if act != panel_service.act:
