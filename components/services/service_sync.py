@@ -72,7 +72,7 @@ class ServiceSync:
         return status
 
     @staticmethod
-    def should_sync_cancel(panel_service: Service, provider_service: Service) -> bool:
+    def should_sync_cancel(panel_service: BaseService, provider_service: BaseService) -> bool:
         return panel_service.auto_cancel == 1 or provider_service.cancel == ServiceCancelType.OFF
 
     @classmethod
