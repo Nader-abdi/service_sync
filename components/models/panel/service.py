@@ -36,6 +36,8 @@ class BaseService(BaseModel):
         default=0,
         description="Flag if service is hidden from users without allow_hidden_services permission",
     )
+    cancel: ServiceCancelType = ServiceCancelType.OFF
+    auto_cancel: int | None = None
 
 
 class Service(BaseService):
