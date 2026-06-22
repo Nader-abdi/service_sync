@@ -114,6 +114,8 @@ def get_provider_services(
             panel_services.auto_status AS panel_auto_status,
             panel_services.deleted AS panel_deleted,
             panel_services.hidden_for_users AS panel_hidden_for_users,
+            panel_services.cancel AS panel_cancel,
+            panel_services.auto_cancel AS panel_auto_cancel,
 
             provider_services.id AS provider_service_id,
             provider_services.provider_id AS provider_provider_id,
@@ -125,6 +127,7 @@ def get_provider_services(
             provider_services.auto_status AS provider_auto_status,
             provider_services.deleted AS provider_deleted,
             provider_services.hidden_for_users AS provider_hidden_for_users,
+            provider_services.cancel AS provider_cancel,
 
             provider_category.id AS provider_category_id,
             provider_category.act AS provider_category_act
@@ -153,6 +156,8 @@ def get_provider_services(
                 auto_status=row['panel_auto_status'],
                 deleted=row['panel_deleted'],
                 hidden_for_users=row['panel_hidden_for_users'],
+                cancel=row['panel_cancel'],
+                auto_cancel=row['panel_auto_cancel'],
             ),
             provider_service=BaseService(
                 id=row['provider_service_id'],
@@ -165,6 +170,7 @@ def get_provider_services(
                 auto_status=row['provider_auto_status'],
                 deleted=row['provider_deleted'],
                 hidden_for_users=row['provider_hidden_for_users'],
+                cancel=row['provider_cancel'],
             ),
             provider_category=Category(
                 id=row['provider_category_id'],
@@ -218,7 +224,11 @@ def select_incompatible_price_services(
                 pair.provider_category,
                 pair.panel_service,
             )
-            if not (is_valid and is_act_valid):
+            is_cancel_valid = (
+                not ServiceSync.should_sync_cancel(pair.panel_service, pair.provider_service)
+                or pair.panel_service.cancel == pair.provider_service.cancel
+            )
+            if not (is_valid and is_act_valid and is_cancel_valid):
                 incompatible_price_services.append(
                     DependentServiceChecked(
                         panel_service=pair.panel_service,
@@ -236,6 +246,9 @@ def select_incompatible_price_services(
                             'provider_act': pair.provider_service.act,
                             'provider_service_hidden_for_users': pair.provider_service.hidden_for_users,
                             'user_allow_hidden_services': user.allow_hidden_services,
+                            'panel_cancel': pair.panel_service.cancel,
+                            'panel_auto_cancel': pair.panel_service.auto_cancel,
+                            'provider_cancel': pair.provider_service.cancel,
                         }),
                     )
                 )
