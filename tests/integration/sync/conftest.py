@@ -685,6 +685,41 @@ def service_panel_1_with_refill(
 
 
 @pytest.fixture
+def service_panel_1_without_refill(
+        panel__panel_1,
+        connection,
+        connection_postgresql,
+):
+    service = create_service(
+        panel_db=panel__panel_1.db,
+        connection=connection,
+        attributes={
+            'id': 5,
+            'price': Decimal('100.00'),
+            'provider_rate': Decimal('100.00'),
+            'provider_id': None,
+            'provider_service_id': None,
+            'refill_type': 0,  # OFF
+            'refill_days': None,
+        }
+    )
+    relation = PanelServicesRelation(
+        id=0,
+        panel_id=panel__panel_1.id,
+        service_id=service.id,
+        parent_panel_id=None,
+        parent_provider_id=None,
+        parent_service_id=None,
+        parent_provider_type=None,
+    )
+    save_relation(
+        relation,
+        connection_postgresql,
+    )
+    return service
+
+
+@pytest.fixture
 def service_panel_2_auto_refill_disabled(
         service_panel_1_with_refill,
         panel__panel_1,
@@ -771,6 +806,54 @@ def service_panel_2_auto_refill_enabled(
         parent_panel_id=panel__panel_1.id,
         parent_provider_id=panel__panel_1_provider.provider_id,
         parent_service_id=service_panel_1_with_refill.id,
+        parent_provider_type=panel__panel_1_provider.type,
+    )
+    save_relation(
+        relation,
+        connection_postgresql,
+    )
+    return service
+
+
+@pytest.fixture
+def service_panel_2_provider_refill_disabled(
+        service_panel_1_without_refill,
+        panel__panel_1,
+        panel__panel_1_provider,
+        panel__panel_2,
+        panel_1_as_provider_to_panel_2,
+        connection,
+        connection_postgresql,
+):
+    service = create_service(
+        panel_db=panel__panel_2.db,
+        connection=connection,
+        attributes={
+            'id': 11,
+            'price': Decimal('100.00'),
+            'provider_rate': service_panel_1_without_refill.price,
+            'provider_id': 1,
+            'provider_service_id': str(service_panel_1_without_refill.id),
+            'refill_type': 1,  # BY_PROVIDER - should be reset when provider refill is disabled
+            'refill_days': 30,
+            'auto_refill': 0,
+            'auto_rate': 0,
+            'auto_min': 0,
+            'auto_max': 0,
+            'auto_increment': 0,
+            'provider_min': service_panel_1_without_refill.min,
+            'provider_max': service_panel_1_without_refill.max,
+            'provider_increment': service_panel_1_without_refill.increment,
+            'provider_notify': 0,
+        }
+    )
+    relation = PanelServicesRelation(
+        id=0,
+        panel_id=panel__panel_2.id,
+        service_id=service.id,
+        parent_panel_id=panel__panel_1.id,
+        parent_provider_id=panel__panel_1_provider.provider_id,
+        parent_service_id=service_panel_1_without_refill.id,
         parent_provider_type=panel__panel_1_provider.type,
     )
     save_relation(

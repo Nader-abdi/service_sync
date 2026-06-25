@@ -108,6 +108,7 @@ def test_update_dependent_service(
     [
         ('service_panel_1_with_refill', 'service_panel_2_auto_refill_disabled', 0, None, False),
         ('service_panel_1_with_refill', 'service_panel_2_auto_refill_enabled', 1, 30, True),
+        ('service_panel_1_without_refill', 'service_panel_2_provider_refill_disabled', 0, None, True),
     ],
 )
 def test_update_dependent_service_refill(
