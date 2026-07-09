@@ -84,6 +84,8 @@ class ServiceSync:
         provider_category: Category | None,
         panel_service: BaseService,
     ) -> int:
+        if panel_service.deleted:
+            return 0
         if provider.service_auto_status == 1 and panel_service.auto_status == 1:
             if provider_service.hidden_for_users == 1 and user.allow_hidden_services != 1:
                 status = 0
