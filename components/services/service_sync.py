@@ -346,6 +346,11 @@ class ServiceSync:
             skipped_nodes.add(node)
             return
 
+        if panel_service.deleted:
+            logging.info("Service %s of panel %s is deleted, update is not required", node.relation.service_id, panel.site)
+            skipped_nodes.add(node)
+            return
+
         if (
                 node.relation.parent_panel_id is None
                 or node.relation.parent_provider_id is None
