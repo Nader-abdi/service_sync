@@ -5,6 +5,7 @@ from typing import Any, Sequence
 
 import pydantic_core
 from confluent_kafka import Producer
+from ddtrace import tracer
 from sentry_sdk import monitor
 from sqlalchemy import Connection, Engine, RowMapping, text
 
@@ -18,7 +19,7 @@ from components.repositories.discounts import UserDiscountRepository, UserNotFou
 from components.repositories.users import UsersRepository
 from components.services.service_price_calculator import ServicePriceCalculator
 from components.services.service_sync import ServiceSync
-from config import config
+from config import DD_SERVICE, config
 from config.models import DBConfigMySQL
 
 PRICE_LIMIT = 2147483647
@@ -286,6 +287,10 @@ def prepare_logs_data(panel_id: int, provider_id: int, service: DependentService
     }
 
 
+@tracer.wrap(
+    name="sync-checker-panel-provider",
+    service=DD_SERVICE,
+)
 def check_panel_provider_services(
         connection: Connection,
         panel: Panel,
@@ -339,6 +344,10 @@ def check_panel_provider_services(
 
     return logs_data
 
+@tracer.wrap(
+    name="sync-checker-panel",
+    service=DD_SERVICE,
+)
 def check_panel_services(
         connection: Connection,
         kafka_producer: Producer,
@@ -397,6 +406,10 @@ def main(
     kafka_producer.flush()
 
 
+@tracer.wrap(
+    name="services-data-sync-checker",
+    service=DD_SERVICE,
+)
 @monitor('services-sync-checker')
 def run(insert_sync_tasks: bool = False) -> None:
     start_time = time.time()
