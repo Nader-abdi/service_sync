@@ -1,3 +1,4 @@
+import functools
 import logging
 from functools import lru_cache
 
@@ -25,25 +26,22 @@ class UserDiscountRepository:
         self.user = user
         self.connection = connection
         self.user_level_service = UserLevelRepository(self.panel_id, self.panel_db, self.connection)
-        self._custom_rates: dict[int, CustomRate] | None = None
 
-    def get_custom_rates(self) -> dict[int, CustomRate]:
-        if self._custom_rates is not None:
-            return self._custom_rates
-
-        custom_rates: dict[int, CustomRate] = {}
+    @functools.lru_cache(maxsize=1)
+    def get_custom_rates(self, service_id: int) -> dict[int, CustomRate]:
+        custom_rates = {}
         query = f"""
             SELECT
             user_prices.sid as service_id,
             user_prices.price as price,
             user_prices.percent as percent FROM `{self.panel_db}`.`user_prices`
-            WHERE user_prices.uid = :user_id and user_prices.price IS NOT NULL;
+            WHERE user_prices.uid = :user_id and user_prices.price IS NOT NULL and user_prices.sid = :service_id;
             """
 
         try:
             raw_results = self.connection.execute(
                 text(query),
-                {'user_id': self.user.id},
+                {'user_id': self.user.id, 'service_id': service_id},
             ).mappings().all()
             custom_rates = {
                 raw_result['service_id']: CustomRate(price=raw_result['price'], percent=raw_result['percent'])
@@ -51,13 +49,12 @@ class UserDiscountRepository:
             }
         except Exception as e:
             logging.exception(f"Provider: {self.panel_db}: failed to get custom rates: {e}")
-            return custom_rates
 
-        self._custom_rates = custom_rates
         return custom_rates
 
     def get_custom_rate(self, service_id: int) -> CustomRate | None:
-        return self.get_custom_rates().get(service_id)
+        custom_rates = self.get_custom_rates(service_id)
+        return custom_rates.get(service_id)
 
     @lru_cache(maxsize=1)
     def get_user_level_discount(self) -> int:
