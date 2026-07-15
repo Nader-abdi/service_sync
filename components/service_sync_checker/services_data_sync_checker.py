@@ -428,8 +428,7 @@ def main(
         active_panels = get_active_panels(connection)
         providers = get_internal_providers_dbs(connection)
 
-    for panel in active_panels:
-        with engine.connect() as connection:
+        for panel in active_panels:
             check_panel_services(
                 connection,
                 kafka_producer,
