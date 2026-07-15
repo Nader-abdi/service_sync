@@ -5,6 +5,7 @@ from typing import Any, Sequence
 
 import pydantic_core
 from confluent_kafka import Producer
+from ddtrace import tracer
 from sentry_sdk import monitor
 from sqlalchemy import Connection, Engine, RowMapping, text
 
@@ -18,12 +19,16 @@ from components.repositories.discounts import UserDiscountRepository, UserNotFou
 from components.repositories.users import UsersRepository
 from components.services.service_price_calculator import ServicePriceCalculator
 from components.services.service_sync import ServiceSync
-from config import config
+from config import DD_SERVICE, config
 from config.models import DBConfigMySQL
 
 PRICE_LIMIT = 2147483647
 
 
+@tracer.wrap(
+    name="sync-checker-get-internal-providers-dbs",
+    service=DD_SERVICE,
+)
 def get_internal_providers_dbs(connection: Connection) -> dict[int, InternalProviderInfo]:
     query = """
     SELECT
@@ -51,6 +56,10 @@ def get_internal_providers_dbs(connection: Connection) -> dict[int, InternalProv
     return result
 
 
+@tracer.wrap(
+    name="sync-checker-get-active-panels",
+    service=DD_SERVICE,
+)
 def get_active_panels(connection: Connection) -> list[Panel]:
     query = "SELECT id, db, act, service_auto_rate_format, site, currency_code FROM project where act = 1 and db <> '';"
     result = connection.execute(text(query)).mappings().all()
@@ -66,6 +75,10 @@ def get_active_panels(connection: Connection) -> list[Panel]:
     ]
 
 
+@tracer.wrap(
+    name="sync-checker-get-internal-providers-ids",
+    service=DD_SERVICE,
+)
 def get_internal_providers_ids(connection: Connection, db_name: str) -> Sequence[RowMapping]:
     query = f"""
     SELECT provider_id FROM `{db_name}`.`services` where act = 1 and auto_rate = 1 and deleted = 0 group by provider_id
@@ -74,6 +87,10 @@ def get_internal_providers_ids(connection: Connection, db_name: str) -> Sequence
     return result
 
 
+@tracer.wrap(
+    name="sync-checker-insert-service-sync-queue",
+    service=DD_SERVICE,
+)
 def insert_to_service_sync_queue(connection: Connection, services: list[DependentServiceChecked]) -> None:
     query = """
     INSERT INTO panel_service_update
@@ -97,6 +114,10 @@ def insert_to_service_sync_queue(connection: Connection, services: list[Dependen
     connection.execute(text(query), data)
 
 
+@tracer.wrap(
+    name="sync-checker-get-provider-services",
+    service=DD_SERVICE,
+)
 def get_provider_services(
         connection: Connection,
         provider: InternalProviderInfo,
@@ -194,6 +215,10 @@ def validate_dependent_price(
     return expected_provider_rate == provider_rate
 
 
+@tracer.wrap(
+    name="sync-checker-select-incompatible-price-services",
+    service=DD_SERVICE,
+)
 def select_incompatible_price_services(
         user: User,
         provider: InternalProviderInfo,
@@ -258,12 +283,20 @@ def select_incompatible_price_services(
     return incompatible_price_services
 
 
+@tracer.wrap(
+    name="sync-checker-get-panel-users-key",
+    service=DD_SERVICE,
+)
 def get_panel_users_key(connection: Connection, panel_id: int) -> dict:
     query = "SELECT login_hash, provider_id FROM user_services where panel_id = :panel_id"
     raw_results = connection.execute(text(query), {'panel_id': panel_id}).mappings().all()
     return {raw_result['provider_id']: raw_result['login_hash'] for raw_result in raw_results}
 
 
+@tracer.wrap(
+    name="sync-checker-insert-error-logs",
+    service=DD_SERVICE,
+)
 def insert_to_error_logs(kafka_producer: Producer, data: list) -> None:
     for record in data:
         kafka_producer.produce(
@@ -286,6 +319,10 @@ def prepare_logs_data(panel_id: int, provider_id: int, service: DependentService
     }
 
 
+@tracer.wrap(
+    name="sync-checker-panel-provider",
+    service=DD_SERVICE,
+)
 def check_panel_provider_services(
         connection: Connection,
         panel: Panel,
@@ -339,6 +376,10 @@ def check_panel_provider_services(
 
     return logs_data
 
+@tracer.wrap(
+    name="sync-checker-panel",
+    service=DD_SERVICE,
+)
 def check_panel_services(
         connection: Connection,
         kafka_producer: Producer,
@@ -399,6 +440,10 @@ def main(
     kafka_producer.flush()
 
 
+@tracer.wrap(
+    name="services-data-sync-checker",
+    service=DD_SERVICE,
+)
 @monitor('services-sync-checker')
 def run(insert_sync_tasks: bool = False) -> None:
     start_time = time.time()
