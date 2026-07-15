@@ -440,10 +440,6 @@ def main(
     kafka_producer.flush()
 
 
-@tracer.wrap(
-    name="services-data-sync-checker",
-    service=DD_SERVICE,
-)
 @monitor('services-sync-checker')
 def run(insert_sync_tasks: bool = False) -> None:
     start_time = time.time()
