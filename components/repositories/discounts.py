@@ -57,6 +57,34 @@ class UserDiscountRepository:
         return custom_rates.get(service_id)
 
     @lru_cache(maxsize=1)
+    def get_custom_rates_for_user(self) -> dict[int, CustomRate]:
+        custom_rates = {}
+        query = f"""
+            SELECT
+            user_prices.sid as service_id,
+            user_prices.price as price,
+            user_prices.percent as percent FROM `{self.panel_db}`.`user_prices`
+            WHERE user_prices.uid = :user_id and user_prices.price IS NOT NULL;
+            """
+
+        try:
+            raw_results = self.connection.execute(
+                text(query),
+                {'user_id': self.user.id},
+            ).mappings().all()
+
+            custom_rates = {
+                raw_result['service_id']: CustomRate(price=raw_result['price'], percent=raw_result['percent'])
+                for raw_result in raw_results
+            }
+        except Exception as e:
+            logging.exception(f"Provider: {self.panel_db}: failed to get custom rates: {e}")
+        return custom_rates
+
+    def get_custom_rate_for_user(self, service_id: int) -> CustomRate | None:
+        return self.get_custom_rates_for_user().get(service_id)
+
+    @lru_cache(maxsize=1)
     def get_user_level_discount(self) -> int:
         if self.user_level_service.is_user_level_system_enabled():
             user_level_discount = self.user_level_service.get_assigned_level_for_user(self.user.spent).discount
