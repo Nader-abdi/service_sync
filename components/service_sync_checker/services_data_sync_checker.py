@@ -228,7 +228,7 @@ def select_incompatible_price_services(
     incompatible_price_services = []
     for pair in dependent_services:
         try:
-            custom_rate = discount_service.get_custom_rate(pair.provider_service.id)
+            custom_rate = discount_service.get_custom_rate_for_user(pair.provider_service.id)
             user_discount = discount_service.get_user_discount()
             user_level_discount = discount_service.get_user_level_discount()
 
