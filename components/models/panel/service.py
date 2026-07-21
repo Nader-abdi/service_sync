@@ -60,4 +60,5 @@ class Service(BaseService):
     auto_min: int | None
     auto_max: int | None
     auto_cancel: int | None
+    auto_refill: int | None
     auto_increment: int | None

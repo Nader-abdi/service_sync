@@ -75,6 +75,23 @@ class ServiceSync:
     def should_sync_cancel(panel_service: BaseService, provider_service: BaseService) -> bool:
         return panel_service.auto_cancel == 1 or provider_service.cancel == ServiceCancelType.OFF
 
+    @staticmethod
+    def resolve_refill_update(panel_service: Service, provider_service: Service) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+
+        if panel_service.refill_type == ServiceRefillType.BY_PROVIDER:
+            result["refill_days"] = provider_service.refill_days
+
+        if provider_service.refill_type == ServiceRefillType.OFF:
+            result["refill_type"] = ServiceRefillType.OFF
+            return result
+
+        if panel_service.auto_refill == 1:
+            result["refill_type"] = ServiceRefillType.BY_PROVIDER
+            result["refill_days"] = provider_service.refill_days
+
+        return result
+
     @classmethod
     def resolve_service_status(
         cls,
@@ -146,10 +163,12 @@ class ServiceSync:
             and service.price == rate
             and service.act == status
         ):
-            if service.refill_type != ServiceRefillType.BY_PROVIDER:
-                return False
-            elif service.refill_days == provider_service.refill_days:
-                return False
+            refill_update = cls.resolve_refill_update(service, provider_service)
+            if "refill_type" in refill_update and service.refill_type != refill_update["refill_type"]:
+                return True
+            if "refill_days" in refill_update and service.refill_days != refill_update["refill_days"]:
+                return True
+            return False
         return True
 
     def prepare_update_fields(
@@ -192,13 +211,7 @@ class ServiceSync:
             update_fields["cancel"] = provider_service.cancel
         if panel_service.auto_increment == 1:
             update_fields["increment"] = provider_service.increment
-        if (
-            provider_service.refill_type == ServiceRefillType.OFF
-            and panel_service.refill_type == ServiceRefillType.BY_PROVIDER
-        ):
-            update_fields["refill_type"] = ServiceRefillType.OFF
-        if panel_service.refill_type == ServiceRefillType.BY_PROVIDER:
-            update_fields["refill_days"] = provider_service.refill_days
+        update_fields.update(self.resolve_refill_update(panel_service, provider_service))
 
         act = self.resolve_service_status(user, provider, provider_service, provider_category, panel_service)
         if act != panel_service.act:
