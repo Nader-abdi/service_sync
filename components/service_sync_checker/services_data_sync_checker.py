@@ -241,14 +241,14 @@ def select_incompatible_price_services(
             refill_update = ServiceSync.resolve_refill_update(pair.panel_service, pair.provider_service)
             refill_type = refill_update.get('refill_type', pair.panel_service.refill_type)
             refill_days = refill_update.get('refill_days', pair.panel_service.refill_days)
-            is_refill_type_changed = pair.panel_service.refill_type != refill_type
-            is_refill_days_changed = pair.panel_service.refill_days != refill_days
+            is_refill_type_not_changed = pair.panel_service.refill_type == refill_type
+            is_refill_days_not_changed = pair.panel_service.refill_days == refill_days
             if not (
                 is_valid
                 and is_act_valid
                 and is_cancel_valid
-                and not is_refill_type_changed
-                and not is_refill_days_changed
+                and is_refill_type_not_changed
+                and is_refill_days_not_changed
             ):
                 incompatible_price_services.append(
                     DependentServiceChecked(
