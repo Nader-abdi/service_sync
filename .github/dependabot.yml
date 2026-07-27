@@ -18,3 +18,7 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      perfectpanel-workflows:
+        patterns:
+          - "perfectpanel/workflows/*"
