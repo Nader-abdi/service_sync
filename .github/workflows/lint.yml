@@ -4,5 +4,5 @@ on: pull_request
 
 jobs:
   lint:
-    uses: perfectpanel/workflows/.github/workflows/python-lint.yml@master
+    uses: perfectpanel/workflows/.github/workflows/python-lint.yml@v1.1.0
     secrets: inherit
