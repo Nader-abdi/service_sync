@@ -11,7 +11,7 @@ dependencies = [
     "httpx",
     "sqlalchemy",
     "pydantic",
-    "cysystemd>=2.0.1 ; sys_platform == 'linux'",
+    "cysystemd>=2.0.5 ; sys_platform == 'linux'",
     "confluent-kafka",
     "pp-python-libs @ git+https://github.com/perfectpanel/pp_python_libs.git@v0.3.2",
     "cachetools>=6.1.0",
