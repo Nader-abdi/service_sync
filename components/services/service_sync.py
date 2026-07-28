@@ -80,7 +80,7 @@ class ServiceSync:
         result: dict[str, Any] = {}
         is_synced_with_provider = (
             panel_service.refill_type == ServiceRefillType.BY_PROVIDER
-            or panel_service.auto_refill == 1
+            and panel_service.auto_refill == 1
         )
 
         if panel_service.refill_type == ServiceRefillType.BY_PROVIDER:
