@@ -1,0 +1,12 @@
+name: Dependabot slack
+on:
+  workflow_dispatch:
+  pull_request_target:
+    branches:
+      - 'master'
+    types: [opened, reopened]
+
+jobs:
+  dependabot_slack:
+    uses: perfectpanel/workflows/.github/workflows/dependabot-slack.yml@v1.1.0
+    secrets: inherit

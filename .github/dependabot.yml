@@ -6,7 +6,7 @@ registries:
     username: x-access-token
     password: ${{ secrets.REPOSITORYTOKEN }}
 updates:
-  - package-ecosystem: "pip"
+  - package-ecosystem: "uv"
     directory: "/"
     insecure-external-code-execution: allow
     schedule:
@@ -18,3 +18,7 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      perfectpanel-workflows:
+        patterns:
+          - "perfectpanel/workflows/*"

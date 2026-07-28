@@ -1,38 +1,8 @@
-name: Lint and Typecheck
+name: Python lint
 
 on: pull_request
 
 jobs:
   lint:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: chartboost/ruff-action@v1
-        with:
-          args: check --output-format github
-
-  typecheck:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Set up Python and uv
-        uses: astral-sh/setup-uv@v7
-        with:
-          pyproject-file: "pyproject.toml"
-          enable-cache: true
-
-      - uses: extractions/netrc@v3
-        with:
-          machine: github.com
-          username: ''
-          password: ${{ secrets.REPOSITORYTOKEN }}
-
-
-      - name: Install the project
-        run: |
-          uv venv .venv
-          source .venv/bin/activate
-          uv sync --all-extras --dev
-      - name: Check types with mypy
-        run: uv run mypy . --install-types
+    uses: perfectpanel/workflows/.github/workflows/python-lint.yml@v1.1.0
+    secrets: inherit
