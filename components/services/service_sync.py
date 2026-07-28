@@ -76,7 +76,7 @@ class ServiceSync:
         return panel_service.auto_cancel == 1 or provider_service.cancel == ServiceCancelType.OFF
 
     @staticmethod
-    def resolve_refill_update(panel_service: Service, provider_service: Service) -> dict[str, Any]:
+    def resolve_refill_update(panel_service: BaseService, provider_service: BaseService) -> dict[str, Any]:
         result: dict[str, Any] = {}
 
         if panel_service.refill_type == ServiceRefillType.BY_PROVIDER:
