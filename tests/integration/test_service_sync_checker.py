@@ -83,33 +83,5 @@ def test_service_sync_checker_run_do_insert(
         '{"custom_rate_price":null,"custom_rate_percent":null,"user_discount":0,"user_level_discount":0,'
         '"provider_service_price":"333.0000","panel_act":1,"panel_auto_status":0,"provider_act":1,'
         '"provider_service_hidden_for_users":0,"user_allow_hidden_services":0,'
-        '"panel_cancel":0,"panel_auto_cancel":0,"provider_cancel":0,'
-        '"panel_refill_type":0,"panel_refill_days":null,"panel_auto_refill":0,'
-        '"provider_refill_type":0,"provider_refill_days":null}'
+        '"panel_cancel":0,"panel_auto_cancel":0,"provider_cancel":0}'
     )
-
-
-def test_service_sync_checker_run_detects_refill_mismatch(
-        provider_with_refill_mismatch_service,
-        connection,
-):
-    kafka_producer = MagicMock()
-    main(insert_sync_tasks=True, kafka_producer=kafka_producer)
-
-    rows = connection.execute(text("SELECT * FROM panel_service_update ORDER BY id;")).mappings().all()
-    refill_rows = [row for row in rows if row['service_id'] == 5]
-    assert len(refill_rows) == 1
-    assert refill_rows[0]['provider_id'] == '1'
-    assert refill_rows[0]['rate'] == decimal.Decimal('50.00')
-
-    logged_records = [
-        pydantic_core.from_json(call.kwargs['value'])
-        for call in kafka_producer.produce.call_args_list
-    ]
-    refill_log = next(record for record in logged_records if record['service_id'] == 5)
-    additional_data = pydantic_core.from_json(refill_log['additional_data'])
-    assert additional_data['panel_refill_type'] == 0
-    assert additional_data['panel_refill_days'] is None
-    assert additional_data['panel_auto_refill'] == 1
-    assert additional_data['provider_refill_type'] == 1
-    assert additional_data['provider_refill_days'] == 30

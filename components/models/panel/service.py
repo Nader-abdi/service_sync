@@ -38,9 +38,6 @@ class BaseService(BaseModel):
     )
     cancel: ServiceCancelType = ServiceCancelType.OFF
     auto_cancel: int | None = None
-    refill_type: ServiceRefillType = ServiceRefillType.OFF
-    refill_days: int | None = None
-    auto_refill: int | None = None
 
 
 class Service(BaseService):
