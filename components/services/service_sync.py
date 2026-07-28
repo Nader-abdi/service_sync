@@ -78,11 +78,15 @@ class ServiceSync:
     @staticmethod
     def resolve_refill_update(panel_service: BaseService, provider_service: BaseService) -> dict[str, Any]:
         result: dict[str, Any] = {}
+        is_synced_with_provider = (
+            panel_service.refill_type == ServiceRefillType.BY_PROVIDER
+            or panel_service.auto_refill == 1
+        )
 
         if panel_service.refill_type == ServiceRefillType.BY_PROVIDER:
             result["refill_days"] = provider_service.refill_days
 
-        if provider_service.refill_type == ServiceRefillType.OFF:
+        if is_synced_with_provider and provider_service.refill_type == ServiceRefillType.OFF:
             result["refill_type"] = ServiceRefillType.OFF
             return result
 
