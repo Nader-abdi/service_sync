@@ -83,7 +83,7 @@ class ServiceSync:
             and panel_service.auto_refill == 1
         )
 
-        if panel_service.refill_type == ServiceRefillType.BY_PROVIDER:
+        if is_synced_with_provider:
             result["refill_days"] = provider_service.refill_days
 
         if is_synced_with_provider and provider_service.refill_type == ServiceRefillType.OFF:
