@@ -834,7 +834,7 @@ def service_panel_2_provider_refill_disabled(
             'provider_rate': service_panel_1_without_refill.price,
             'provider_id': 1,
             'provider_service_id': str(service_panel_1_without_refill.id),
-            'refill_type': 1,
+            'refill_type': 1,  # BY_PROVIDER - should be reset when provider refill is disabled
             'refill_days': 30,
             'auto_refill': 0,
             'auto_rate': 0,

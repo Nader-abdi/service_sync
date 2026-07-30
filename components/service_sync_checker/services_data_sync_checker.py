@@ -116,9 +116,6 @@ def get_provider_services(
             panel_services.hidden_for_users AS panel_hidden_for_users,
             panel_services.cancel AS panel_cancel,
             panel_services.auto_cancel AS panel_auto_cancel,
-            panel_services.refill_type AS panel_refill_type,
-            panel_services.refill_days AS panel_refill_days,
-            panel_services.auto_refill AS panel_auto_refill,
 
             provider_services.id AS provider_service_id,
             provider_services.provider_id AS provider_provider_id,
@@ -131,8 +128,6 @@ def get_provider_services(
             provider_services.deleted AS provider_deleted,
             provider_services.hidden_for_users AS provider_hidden_for_users,
             provider_services.cancel AS provider_cancel,
-            provider_services.refill_type AS provider_refill_type,
-            provider_services.refill_days AS provider_refill_days,
 
             provider_category.id AS provider_category_id,
             provider_category.act AS provider_category_act
@@ -163,9 +158,6 @@ def get_provider_services(
                 hidden_for_users=row['panel_hidden_for_users'],
                 cancel=row['panel_cancel'],
                 auto_cancel=row['panel_auto_cancel'],
-                refill_type=row['panel_refill_type'],
-                refill_days=row['panel_refill_days'],
-                auto_refill=row['panel_auto_refill'],
             ),
             provider_service=BaseService(
                 id=row['provider_service_id'],
@@ -179,8 +171,6 @@ def get_provider_services(
                 deleted=row['provider_deleted'],
                 hidden_for_users=row['provider_hidden_for_users'],
                 cancel=row['provider_cancel'],
-                refill_type=row['provider_refill_type'],
-                refill_days=row['provider_refill_days'],
             ),
             provider_category=Category(
                 id=row['provider_category_id'],
@@ -238,18 +228,7 @@ def select_incompatible_price_services(
                 not ServiceSync.should_sync_cancel(pair.panel_service, pair.provider_service)
                 or pair.panel_service.cancel == pair.provider_service.cancel
             )
-            refill_update = ServiceSync.resolve_refill_update(pair.panel_service, pair.provider_service)
-            refill_type = refill_update.get('refill_type', pair.panel_service.refill_type)
-            refill_days = refill_update.get('refill_days', pair.panel_service.refill_days)
-            is_refill_type_not_changed = pair.panel_service.refill_type == refill_type
-            is_refill_days_not_changed = pair.panel_service.refill_days == refill_days
-            if not (
-                is_valid
-                and is_act_valid
-                and is_cancel_valid
-                and is_refill_type_not_changed
-                and is_refill_days_not_changed
-            ):
+            if not (is_valid and is_act_valid and is_cancel_valid):
                 incompatible_price_services.append(
                     DependentServiceChecked(
                         panel_service=pair.panel_service,
@@ -270,11 +249,6 @@ def select_incompatible_price_services(
                             'panel_cancel': pair.panel_service.cancel,
                             'panel_auto_cancel': pair.panel_service.auto_cancel,
                             'provider_cancel': pair.provider_service.cancel,
-                            'panel_refill_type': pair.panel_service.refill_type,
-                            'panel_refill_days': pair.panel_service.refill_days,
-                            'panel_auto_refill': pair.panel_service.auto_refill,
-                            'provider_refill_type': pair.provider_service.refill_type,
-                            'provider_refill_days': pair.provider_service.refill_days,
                         }),
                     )
                 )
