@@ -13,10 +13,18 @@ app = typer.Typer()
 @app.command()
 def services_data_sync_checker(
         insert_sync_tasks: bool = False,
+        max_refill_only_sync_tasks: Annotated[int | None, typer.Option()] = None,
 ) -> None:
     from components.service_sync_checker import services_data_sync_checker
 
-    services_data_sync_checker.run(insert_sync_tasks)
+    services_data_sync_checker.run(
+        insert_sync_tasks,
+        (
+            max_refill_only_sync_tasks
+            if max_refill_only_sync_tasks is not None
+            else services_data_sync_checker.MAX_REFILL_ONLY_SYNC_TASKS_PER_RUN
+        ),
+    )
 
 
 @app.command()

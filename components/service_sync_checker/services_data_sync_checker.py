@@ -23,6 +23,36 @@ from config.models import DBConfigMySQL
 
 PRICE_LIMIT = 2147483647
 
+# Refill checking (refill_type/refill_days) is a young check (added 2026-07-28) that does a full,
+# stateless rescan every run, so its first-ever pass (or any pass after a long pause) can surface an
+# entire history's worth of drift at once. Price/act/cancel checks have run continuously for a long
+# time and only ever accumulate a small incremental drift between runs, so they are left uncapped.
+MAX_REFILL_ONLY_SYNC_TASKS_PER_RUN = 20000
+
+
+class SyncTaskLimiter:
+    """
+    Caps how many refill-only mismatches get queued for sync in a single checker run, so a large
+    historical backlog (e.g. from newly enabling a check) drains gradually across runs instead of
+    flooding the sync queue at once. Price/act/cancel mismatches are never capped.
+    """
+
+    def __init__(self, max_refill_only_tasks: int | None) -> None:
+        self.remaining_refill_only_tasks = max_refill_only_tasks
+
+    def apply(self, services: list["DependentServiceChecked"]) -> list["DependentServiceChecked"]:
+        if self.remaining_refill_only_tasks is None:
+            return services
+
+        allowed: list["DependentServiceChecked"] = []
+        for service in services:
+            if not service.is_refill_only_mismatch:
+                allowed.append(service)
+            elif self.remaining_refill_only_tasks > 0:
+                allowed.append(service)
+                self.remaining_refill_only_tasks -= 1
+        return allowed
+
 
 def get_internal_providers_dbs(connection: Connection) -> dict[int, InternalProviderInfo]:
     query = """
@@ -243,6 +273,7 @@ def select_incompatible_price_services(
             refill_days = refill_update.get('refill_days', pair.panel_service.refill_days)
             is_refill_type_not_changed = pair.panel_service.refill_type == refill_type
             is_refill_days_not_changed = pair.panel_service.refill_days == refill_days
+            is_refill_changed = not (is_refill_type_not_changed and is_refill_days_not_changed)
             if not (
                 is_valid
                 and is_act_valid
@@ -256,6 +287,7 @@ def select_incompatible_price_services(
                         provider_service=pair.provider_service,
                         provider_category=pair.provider_category,
                         provider_rate_counted=expected_provider_rate,
+                        is_refill_only_mismatch=is_valid and is_act_valid and is_cancel_valid and is_refill_changed,
                         additional_data=pydantic_core.to_json({
                             'custom_rate_price': custom_rate.price if custom_rate else None,
                             'custom_rate_percent': custom_rate.percent if custom_rate else None,
@@ -318,6 +350,7 @@ def check_panel_provider_services(
         provider: InternalProviderInfo,
         provider_key: str,
         insert_sync_tasks: bool,
+        limiter: SyncTaskLimiter,
 ) -> list:
     logs_data: list[dict[str, Any]] = []
 
@@ -358,8 +391,10 @@ def check_panel_provider_services(
             logs_data.append(log_record)
 
         if insert_sync_tasks:
-            insert_to_service_sync_queue(connection, incompatible_services)
-            connection.commit()
+            services_to_sync = limiter.apply(incompatible_services)
+            if services_to_sync:
+                insert_to_service_sync_queue(connection, services_to_sync)
+                connection.commit()
     else:
         pass  # pragma: no cover
 
@@ -371,6 +406,7 @@ def check_panel_services(
         panel: Panel,
         providers: dict[int, InternalProviderInfo],
         insert_sync_tasks: bool,
+        limiter: SyncTaskLimiter,
 ) -> None:
     logs_data = []
     panel_internal_providers = get_internal_providers_ids(connection, panel.db)
@@ -394,6 +430,7 @@ def check_panel_services(
             provider_info,
             provider_key,
             insert_sync_tasks,
+            limiter,
         )
 
         logs_data.extend(provider_logs)
@@ -406,9 +443,11 @@ def check_panel_services(
 def main(
         insert_sync_tasks: bool,
         kafka_producer: Producer,
+        max_refill_only_sync_tasks: int | None = MAX_REFILL_ONLY_SYNC_TASKS_PER_RUN,
 ) -> None:
     db_config = DBConfigMySQL.model_validate(config['db'][0])
     engine: Engine = get_db_engine(db_config)
+    limiter = SyncTaskLimiter(max_refill_only_sync_tasks)
     with engine.connect() as connection:
         active_panels = get_active_panels(connection)
         providers = get_internal_providers_dbs(connection)
@@ -420,17 +459,18 @@ def main(
                 panel,
                 providers,
                 insert_sync_tasks,
+                limiter,
             )
     kafka_producer.flush()
 
 
 @monitor('services-sync-checker')
-def run(insert_sync_tasks: bool = False) -> None:
+def run(insert_sync_tasks: bool = False, max_refill_only_sync_tasks: int | None = MAX_REFILL_ONLY_SYNC_TASKS_PER_RUN) -> None:
     start_time = time.time()
     kafka_producer = Producer(
         {
             'bootstrap.servers': ','.join(config['kafka_cluster']['brokers']),
         }
     )
-    main(insert_sync_tasks, kafka_producer)
+    main(insert_sync_tasks, kafka_producer, max_refill_only_sync_tasks)
     logging.info(f'Script executed for {time.time() - start_time} seconds.')
