@@ -51,10 +51,14 @@ def make_service(
         (1, ServiceRefillType.OFF,         ServiceRefillType.MANUAL,      None, {"refill_type": ServiceRefillType.BY_PROVIDER, "refill_days": None}),
         (1, ServiceRefillType.BY_PROVIDER, ServiceRefillType.OFF,         None, {"refill_type": ServiceRefillType.OFF, "refill_days": None}),
         (1, ServiceRefillType.BY_PROVIDER, ServiceRefillType.BY_PROVIDER, 30,   {"refill_type": ServiceRefillType.BY_PROVIDER, "refill_days": 30}),
+        # auto_refill=0/None: passive — refill_days still tracks BY_PROVIDER, but forcing
+        # refill_type to OFF requires auto_refill == 1 (is_synced_with_provider)
         (0,    ServiceRefillType.MANUAL,      ServiceRefillType.BY_PROVIDER, 30,   {}),
         (None, ServiceRefillType.MANUAL,      ServiceRefillType.BY_PROVIDER, 30,   {}),
-        (0,    ServiceRefillType.BY_PROVIDER, ServiceRefillType.BY_PROVIDER, 30,   {}),
-        (0,    ServiceRefillType.BY_PROVIDER, ServiceRefillType.OFF,         None, {}),
+        (0,    ServiceRefillType.BY_PROVIDER, ServiceRefillType.BY_PROVIDER, 30,   {"refill_days": 30}),
+        (0,    ServiceRefillType.BY_PROVIDER, ServiceRefillType.OFF,         None, {"refill_days": None}),
+        # not synced with provider (MANUAL/REFILLER, auto_refill off): provider going OFF must NOT
+        # force the panel's own refill off — this was the reported bug.
         (0,    ServiceRefillType.MANUAL,      ServiceRefillType.OFF,         None, {}),
         (None, ServiceRefillType.MANUAL,      ServiceRefillType.OFF,         None, {}),
         (0,    ServiceRefillType.REFILLER,    ServiceRefillType.OFF,         None, {}),
