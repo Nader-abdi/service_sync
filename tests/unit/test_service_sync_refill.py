@@ -51,6 +51,12 @@ def make_service(
         (1, ServiceRefillType.OFF,         ServiceRefillType.MANUAL,      None, {"refill_type": ServiceRefillType.BY_PROVIDER, "refill_days": None}),
         (1, ServiceRefillType.BY_PROVIDER, ServiceRefillType.OFF,         None, {"refill_type": ServiceRefillType.OFF, "refill_days": None}),
         (1, ServiceRefillType.BY_PROVIDER, ServiceRefillType.BY_PROVIDER, 30,   {"refill_type": ServiceRefillType.BY_PROVIDER, "refill_days": 30}),
+        (1, ServiceRefillType.OFF,         ServiceRefillType.OFF,         None, {"refill_type": ServiceRefillType.OFF, "refill_days": None}),
+        # auto_refill=1 must NOT override an explicit MANUAL/REFILLER choice, regardless of provider state
+        (1, ServiceRefillType.MANUAL,      ServiceRefillType.OFF,         None, {}),
+        (1, ServiceRefillType.MANUAL,      ServiceRefillType.BY_PROVIDER, 30,   {}),
+        (1, ServiceRefillType.REFILLER,    ServiceRefillType.OFF,         None, {}),
+        (1, ServiceRefillType.REFILLER,    ServiceRefillType.BY_PROVIDER, 30,   {}),
         (0,    ServiceRefillType.MANUAL,      ServiceRefillType.BY_PROVIDER, 30,   {}),
         (None, ServiceRefillType.MANUAL,      ServiceRefillType.BY_PROVIDER, 30,   {}),
         (0,    ServiceRefillType.BY_PROVIDER, ServiceRefillType.BY_PROVIDER, 30,   {}),
