@@ -15,3 +15,4 @@ class DependentService(BaseModel):
 class DependentServiceChecked(DependentService):
     provider_rate_counted: decimal.Decimal
     additional_data: bytes
+    is_refill_only_mismatch: bool = False

@@ -345,6 +345,45 @@ def provider_with_services(
 
 
 @pytest.fixture()
+def provider_with_refill_mismatch_service(
+        provider_with_services,
+        panel__panel_1,
+        panel__panel_2,
+        connection,
+):
+    """
+    Service 5 – valid rate, provider refill differs from panel refill (mismatch)
+    """
+    create_service(
+        panel_db=panel__panel_1.db,
+        connection=connection,
+        attributes={
+            'id': 5,
+            'price': Decimal('50.00'),
+            'provider_id': 1,
+            'provider_service_id': '1',
+            'auto_rate': 0,
+            'refill_type': 1,  # BY_PROVIDER
+            'refill_days': 30,
+        }
+    )
+    create_service(
+        panel_db=panel__panel_2.db,
+        connection=connection,
+        attributes={
+            'id': 5,
+            'price': Decimal('50.00'),
+            'provider_rate': Decimal('50.00'),
+            'provider_id': 1,
+            'provider_service_id': '5',
+            'auto_refill': 1,
+            'refill_type': 0,  # OFF — differs from provider, should be flagged
+            'refill_days': None,
+        }
+    )
+
+
+@pytest.fixture()
 def service_sync_checker_initial(db_test):
     # ddl
     load_dump('tests/data/panels_ddl.sql', 'test_panels')
