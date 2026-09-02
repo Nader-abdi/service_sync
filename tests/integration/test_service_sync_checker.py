@@ -4,9 +4,8 @@ import pydantic_core
 import pytest
 import decimal
 
-from sqlalchemy import text
-
 from components.enums import ServiceSyncType
+from components.models.kafka import KafkaTopics
 from components.service_sync_checker.services_data_sync_checker import main
 from components.repositories.user_level_system import UserLevelRepository
 
@@ -57,22 +56,27 @@ def test_service_sync_checker_run_do_insert(
     kafka_producer = MagicMock()
     main(insert_sync_tasks=insert_sync_tasks, kafka_producer=kafka_producer)
 
-    rows = connection.execute(text("SELECT * FROM panel_service_update ORDER BY id;")).mappings().all()
+    sync_tasks = [
+        pydantic_core.from_json(call.args[1])
+        for call in kafka_producer.produce.call_args_list
+        if call.args[0] == KafkaTopics.PANEL_SERVICE_UPDATES
+    ]
     if insert_sync_tasks:
-        assert len(rows) == 1
-        assert rows[0]['id'] == 1
-        assert rows[0]['service_id'] == 1
-        assert rows[0]['provider_id'] == '1'
-        assert rows[0]['rate'] == decimal.Decimal('333.00')
-        assert rows[0]['type'] == ServiceSyncType.SERVICE_SYNC_CHECKER
+        assert len(sync_tasks) == 1
+        assert sync_tasks[0]['panel_id'] == 1
+        assert sync_tasks[0]['provider_id'] == 1
+        assert sync_tasks[0]['service_id'] == 1
+        assert sync_tasks[0]['type'] == ServiceSyncType.SERVICE_SYNC_CHECKER
     else:
-        assert len(rows) == 0
+        assert len(sync_tasks) == 0
 
-    kafka_producer.produce.assert_called_once()
-    args = kafka_producer.produce.call_args
-    assert args.args[0] == 'panel_service_sync_errors'
+    error_logs = [
+        call for call in kafka_producer.produce.call_args_list
+        if call.args[0] == 'panel_service_sync_errors'
+    ]
+    assert len(error_logs) == 1
 
-    unpacked_args = pydantic_core.from_json(args.kwargs['value'])
+    unpacked_args = pydantic_core.from_json(error_logs[0].kwargs['value'])
     assert unpacked_args['panel_id'] == 2
     assert unpacked_args['service_id'] == 4
     assert unpacked_args['provider_id'] == 1
@@ -96,15 +100,23 @@ def test_service_sync_checker_run_detects_refill_mismatch(
     kafka_producer = MagicMock()
     main(insert_sync_tasks=True, kafka_producer=kafka_producer)
 
-    rows = connection.execute(text("SELECT * FROM panel_service_update ORDER BY id;")).mappings().all()
-    refill_rows = [row for row in rows if row['service_id'] == 5]
-    assert len(refill_rows) == 1
-    assert refill_rows[0]['provider_id'] == '1'
-    assert refill_rows[0]['rate'] == decimal.Decimal('50.00')
+    refill_tasks = [
+        task
+        for task in (
+            pydantic_core.from_json(call.args[1])
+            for call in kafka_producer.produce.call_args_list
+            if call.args[0] == KafkaTopics.PANEL_SERVICE_UPDATES
+        )
+        if task['service_id'] == 5
+    ]
+    assert len(refill_tasks) == 1
+    assert refill_tasks[0]['panel_id'] == 1
+    assert refill_tasks[0]['provider_id'] == 1
 
     logged_records = [
         pydantic_core.from_json(call.kwargs['value'])
         for call in kafka_producer.produce.call_args_list
+        if call.args[0] == 'panel_service_sync_errors'
     ]
     refill_log = next(record for record in logged_records if record['service_id'] == 5)
     additional_data = pydantic_core.from_json(refill_log['additional_data'])
