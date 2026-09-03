@@ -11,6 +11,7 @@ from sqlalchemy import Connection, Engine, RowMapping, text
 from components.db.mysql import get_db_engine
 from components.enums import ServiceSyncType
 from components.models.helpers import DependentService, DependentServiceChecked
+from components.models.kafka import KafkaTopics, PanelServiceUpdateEvent
 from components.models.panel import Category, User
 from components.models.panel.service import BaseService
 from components.models.panels import InternalProviderInfo, Panel
@@ -104,27 +105,21 @@ def get_internal_providers_ids(connection: Connection, db_name: str) -> Sequence
     return result
 
 
-def insert_to_service_sync_queue(connection: Connection, services: list[DependentServiceChecked]) -> None:
-    query = """
-    INSERT INTO panel_service_update
-    (`provider_id`, `service_id`, `rate`, `min`, `max`, `act`, `status`, `run_count`,
-    `created_at`, `updated_at`, `processing_time`, `type`)
-    VALUES
-    (:provider_id, :service_id, :price, :min, :max, :act, 0, 0,
-    unix_timestamp(), unix_timestamp(), NULL, :type);
-    """
-    data: list[dict[str, Any]] = [
-        {
-            'provider_id': service.panel_service.provider_id,
-            'service_id': service.provider_service.id,
-            'price': service.provider_rate_counted,
-            'min': service.provider_service.min,
-            'max': service.provider_service.max,
-            'act': service.provider_service.act,
-            'type': ServiceSyncType.SERVICE_SYNC_CHECKER,
-        } for service in services
-    ]
-    connection.execute(text(query), data)
+def push_to_service_sync_queue(
+        kafka_producer: Producer,
+        provider: InternalProviderInfo,
+        services: list[DependentServiceChecked],
+) -> None:
+    for service in services:
+        kafka_producer.produce(
+            KafkaTopics.PANEL_SERVICE_UPDATES,
+            PanelServiceUpdateEvent(
+                panel_id=provider.panel_id,
+                provider_id=provider.provider_id,
+                service_id=service.provider_service.id,
+                type=ServiceSyncType.SERVICE_SYNC_CHECKER,
+            ).model_dump_json(),
+        )
 
 
 def get_provider_services(
@@ -346,6 +341,7 @@ def prepare_logs_data(panel_id: int, provider_id: int, service: DependentService
 
 def check_panel_provider_services(
         connection: Connection,
+        kafka_producer: Producer,
         panel: Panel,
         provider: InternalProviderInfo,
         provider_key: str,
@@ -393,8 +389,7 @@ def check_panel_provider_services(
         if insert_sync_tasks:
             services_to_sync = limiter.apply(incompatible_services)
             if services_to_sync:
-                insert_to_service_sync_queue(connection, services_to_sync)
-                connection.commit()
+                push_to_service_sync_queue(kafka_producer, provider, services_to_sync)
     else:
         pass  # pragma: no cover
 
@@ -426,6 +421,7 @@ def check_panel_services(
 
         provider_logs = check_panel_provider_services(
             connection,
+            kafka_producer,
             panel,
             provider_info,
             provider_key,
@@ -449,18 +445,22 @@ def main(
     engine: Engine = get_db_engine(db_config)
     limiter = SyncTaskLimiter(max_refill_only_sync_tasks)
     with engine.connect() as connection:
-        active_panels = get_active_panels(connection)
-        providers = get_internal_providers_dbs(connection)
+        with connection.begin():
+            active_panels = get_active_panels(connection)
+            providers = get_internal_providers_dbs(connection)
 
         for panel in active_panels:
-            check_panel_services(
-                connection,
-                kafka_producer,
-                panel,
-                providers,
-                insert_sync_tasks,
-                limiter,
-            )
+            # one transaction per panel: every read about a panel comes from the same
+            # snapshot, and no snapshot outlives the panel it was taken for
+            with connection.begin():
+                check_panel_services(
+                    connection,
+                    kafka_producer,
+                    panel,
+                    providers,
+                    insert_sync_tasks,
+                    limiter,
+                )
     kafka_producer.flush()
 
 
