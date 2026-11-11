@@ -437,8 +437,8 @@ wheels = [
 
 [[package]]
 name = "pp-python-libs"
-version = "0.4.4"
-source = { git = "https://github.com/perfectpanel/pp_python_libs.git?rev=5e35b2bca2c0ff0052e73cf7210a764c8cbf20bf#5e35b2bca2c0ff0052e73cf7210a764c8cbf20bf" }
+version = "0.5.0"
+source = { git = "https://github.com/perfectpanel/pp_python_libs.git?rev=v0.5.0#2a1c9273068e713d8f6b4de3a90e9d402a55ae9f" }
 dependencies = [
     { name = "confluent-kafka" },
     { name = "cryptography" },
@@ -660,7 +660,7 @@ requires-dist = [
     { name = "ddtrace", specifier = ">=4.2.0" },
     { name = "httpx" },
     { name = "mysql-connector-python" },
-    { name = "pp-python-libs", git = "https://github.com/perfectpanel/pp_python_libs.git?rev=5e35b2bca2c0ff0052e73cf7210a764c8cbf20bf" },
+    { name = "pp-python-libs", git = "https://github.com/perfectpanel/pp_python_libs.git?rev=v0.5.0" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2.9" },
     { name = "pydantic" },
     { name = "sentry-sdk" },
