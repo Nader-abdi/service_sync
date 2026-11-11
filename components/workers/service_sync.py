@@ -103,7 +103,7 @@ def worker(
             panels_cache: Cache = LRUCache(maxsize=100)
             try:
                 logging.info('received message with offset: %s', message.offset())
-                event = PanelServiceUpdateEvent.model_validate_json(message.value())
+                event = PanelServiceUpdateEvent.model_validate_json(message.value() or b'')
 
                 try:
                     event.task_created_at = message.timestamp()[1]

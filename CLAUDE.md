@@ -11,7 +11,7 @@ panel C resells B's, etc. When a service changes anywhere, every dependent servi
 ## Commands
 
 ```bash
-uv sync --all-extras --dev            # install (Python is pinned to ==3.13.*)
+uv sync --all-extras --dev            # install (Python is pinned to >=3.13.18, <3.14)
 
 uv run pytest                          # all tests (pyproject addopts: --cov --junitxml=./pytest.xml)
 uv run pytest tests/unit               # unit only – no DB needed
